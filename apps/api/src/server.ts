@@ -100,7 +100,7 @@ async function ensureDatabaseSchema() {
       .trim();
     await pool.query(schema);
 
-    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql']) {
+    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql']) {
       const migrationPath = path.join(migrationsDir, file);
       if (!fs.existsSync(migrationPath)) throw new Error(`Migração não encontrada: ${migrationPath}`);
       await pool.query(fs.readFileSync(migrationPath, 'utf8'));
@@ -2265,6 +2265,88 @@ app.get('/api/ads/serve', async(req,res)=>{
 });
 app.post('/api/ads/event', async(req,res)=>{const {campaignId,creativeId,eventType,value=0,country='',city='',visitorKey=''}=req.body||{};if(!campaignId||!['CLICK','VIDEO_VIEW','INTERACTION'].includes(eventType))return res.status(400).json({error:'Evento publicitário inválido'});const key=String(visitorKey||`${req.headers['user-agent']||''}|${country}|${city}`).slice(0,500);const q=await pool.query(`select id,pricing_model from ad_campaigns where id=$1 and status='ACTIVE'`,[campaignId]);if(!q.rows[0])return res.status(404).json({error:'Campanha não encontrada'});const c=q.rows[0];await pool.query(`insert into ad_events(campaign_id,creative_id,event_type,value,country,city,visitor_key) values($1,$2,$3,$4,$5,$6,$7)`,[campaignId,creativeId||null,eventType,Number(value)||0,country||null,city||null,hashToken(key)]);const field=eventType==='CLICK'?'clicks':eventType==='VIDEO_VIEW'?'video_views':null;if(field)await pool.query(`update ad_campaigns set ${field}=${field}+1,updated_at=now() where id=$1`,[campaignId]);res.json({ok:true})});
 
+
+
+// ===== V10.4.32 — DDEX/ERN inbound gateway =====
+function ddexDecodeXml(value:string){
+  return String(value||'').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();
+}
+function ddexTag(xml:string, localName:string){
+  const escaped=localName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp(`<(?:(?:[A-Za-z0-9_.-]+):)?${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:(?:[A-Za-z0-9_.-]+):)?${escaped}\\s*>`,'i');
+  const m=xml.match(re); return m?ddexDecodeXml(m[1].replace(/<[^>]+>/g,'')):'';
+}
+function ddexBlocks(xml:string, localName:string){
+  const escaped=localName.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  const re=new RegExp(`<(?:(?:[A-Za-z0-9_.-]+):)?${escaped}(?:\\s[^>]*)?>([\\s\\S]*?)<\\/(?:(?:[A-Za-z0-9_.-]+):)?${escaped}\\s*>`,'gi');
+  return [...xml.matchAll(re)].map(m=>m[1]);
+}
+function parseErnCatalog(xml:string){
+  const releases=ddexBlocks(xml,'Release').map((block:string)=>({
+    title:ddexTag(block,'ReferenceTitle')||ddexTag(block,'TitleText'),
+    displayArtist:ddexTag(block,'DisplayArtistName'), label:ddexTag(block,'LabelName'),
+    upc:ddexTag(block,'ICPN')||ddexTag(block,'CatalogNumber'),
+    releaseDate:ddexTag(block,'OriginalReleaseDate')||ddexTag(block,'ReleaseDate'),
+    releaseId:ddexTag(block,'ReleaseId'),
+    resourceReferences:ddexBlocks(block,'ReleaseResourceReference').map((x:string)=>ddexDecodeXml(x.replace(/<[^>]+>/g,'')))
+  }));
+  const tracks=ddexBlocks(xml,'SoundRecording').map((block:string)=>({
+    title:ddexTag(block,'ReferenceTitle')||ddexTag(block,'TitleText'),
+    displayArtist:ddexTag(block,'DisplayArtistName'), isrc:ddexTag(block,'ISRC'),
+    resourceId:ddexTag(block,'ResourceId')
+  }));
+  return {releases,tracks};
+}
+app.post('/api/inbound/ddex/ern',async(req:Request,res:Response)=>{
+  try{
+    const expected=String(process.env.DDEX_INBOUND_API_TOKEN||'');
+    if(!expected) return res.status(503).json({error:'Recepção DDEX desativada. Configure DDEX_INBOUND_API_TOKEN.'});
+    const supplied=String(req.headers['x-babulo-inbound-token']||req.headers.authorization||'').replace(/^Bearer\s+/i,'');
+    const a=Buffer.from(supplied),b=Buffer.from(expected);
+    if(a.length!==b.length||!crypto.timingSafeEqual(a,b)) return res.status(401).json({error:'Credencial de integração inválida.'});
+    const body:any=req.body||{},xml=String(body.ernXml||body.xml||''),partner=String(body.partnerCode||'').trim().toUpperCase();
+    const messageId=String(body.messageId||ddexTag(xml,'MessageId')).trim();
+    if(!xml||!/<(?:[A-Za-z0-9_.-]+:)?(?:NewReleaseMessage|PurgeReleaseMessage|CatalogListMessage)\\b/i.test(xml))
+      return res.status(400).json({error:'O conteúdo não parece ser uma mensagem DDEX ERN válida.'});
+    if(!partner||!/^[A-Z0-9_.-]{2,40}$/.test(partner)) return res.status(400).json({error:'partnerCode obrigatório (2–40 caracteres alfanuméricos).'});
+    if(!messageId) return res.status(400).json({error:'MessageId obrigatório na mensagem DDEX.'});
+    if(Buffer.byteLength(xml,'utf8')>2*1024*1024) return res.status(413).json({error:'Mensagem ERN excede o limite de 2 MB.'});
+    const parsed=parseErnCatalog(xml),hash=crypto.createHash('sha256').update(xml).digest('hex');
+    const senderName=ddexTag(xml,'PartyName')||String(body.senderName||''),senderPartyId=ddexTag(xml,'PartyId');
+    const result=await pool.query(`insert into inbound_ddex_messages
+      (partner_code,message_id,message_type,sender_name,sender_party_id,status,release_count,parsed_catalog,xml_payload,payload_sha256)
+      values($1,$2,$3,$4,$5,'NEEDS_REVIEW',$6,$7::jsonb,$8,$9)
+      on conflict(partner_code,message_id) do nothing returning id,status,received_at`,
+      [partner,messageId,ddexTag(xml,'MessageType')||'NewReleaseMessage',senderName,senderPartyId,parsed.releases.length,JSON.stringify(parsed),xml,hash]);
+    if(!result.rows.length){
+      const existing=(await pool.query('select id,status,received_at from inbound_ddex_messages where partner_code=$1 and message_id=$2',[partner,messageId])).rows[0];
+      return res.status(200).json({ok:true,duplicate:true,message:existing});
+    }
+    res.status(202).json({ok:true,message:result.rows[0],summary:{releases:parsed.releases.length,tracks:parsed.tracks.length},
+      nextStep:'Recebido e aguardando revisão. Áudio e artwork ainda exigem transferência de assets e validação antes de publicação.'});
+  }catch(e:any){console.error('DDEX inbound error:',e);res.status(500).json({error:'Não foi possível receber a mensagem DDEX.'});}
+});
+app.get('/api/owner/inbound/ddex',auth,ownerOnly,async(_req,res)=>{
+  const rows=(await pool.query(`select id,partner_code,message_id,message_type,sender_name,sender_party_id,status,release_count,received_at,reviewed_at,review_note,payload_sha256
+    from inbound_ddex_messages order by received_at desc limit 200`)).rows;
+  res.json({messages:rows});
+});
+app.get('/api/owner/inbound/ddex/:id',auth,ownerOnly,async(req,res)=>{
+  const row=(await pool.query(`select id,partner_code,message_id,message_type,sender_name,sender_party_id,status,release_count,parsed_catalog,xml_payload,payload_sha256,received_at,reviewed_at,review_note
+    from inbound_ddex_messages where id=$1`,[req.params.id])).rows[0];
+  if(!row) return res.status(404).json({error:'Mensagem DDEX não encontrada.'});
+  res.json({message:row});
+});
+app.post('/api/owner/inbound/ddex/:id/decision',auth,ownerOnly,async(req:AuthedRequest,res)=>{
+  const status=String(req.body?.status||'').toUpperCase();
+  if(!['APPROVED','REJECTED'].includes(status)) return res.status(400).json({error:'Decisão inválida.'});
+  const row=(await pool.query(`update inbound_ddex_messages set status=$1,reviewed_by=$2,reviewed_at=now(),review_note=$3
+    where id=$4 and status in ('RECEIVED','NEEDS_REVIEW') returning id,status,reviewed_at,review_note`,
+    [status,req.user!.id,String(req.body?.note||'').slice(0,2000),req.params.id])).rows[0];
+  if(!row) return res.status(409).json({error:'Mensagem inexistente ou já revista.'});
+  await audit(req.user!.id,'DDEX_INBOUND_'+status,'inbound_ddex_message',row.id,{note:row.review_note});
+  res.json({ok:true,message:row,notice:'A decisão regista a revisão; ainda é necessária a ingestão dos ficheiros de áudio/artwork e validação de direitos antes da publicação.'});
+});
 
 // Garantir que erros inesperados da API nunca chegam ao frontend como HTML.
 // Isto evita o erro "Unexpected token '<', '<!DOCTYPE'..." e permite mostrar a causa real.

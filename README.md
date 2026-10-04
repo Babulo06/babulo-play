@@ -121,3 +121,7 @@ The API supports Cloudflare R2 as the permanent media store. Configure `R2_ENDPO
 
 ## V10.4.26 — Perfil central e associação de plataformas
 O cadastro ARTIST cria o perfil central BaBuLo. Perfis externos são associados a esse perfil e só associações verificadas são usadas para entrega a DSPs musicais.
+
+
+## V10.4.32 — DDEX inbound gateway
+Consulte `CHANGELOG-V10.4.32.md`. Configure `DDEX_INBOUND_API_TOKEN` como segredo no ambiente da API.
