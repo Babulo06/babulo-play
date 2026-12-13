@@ -1,8 +1,8 @@
 {
   "name": "babulo-play",
-  "version": "0.10.4.29",
+  "version": "0.10.4.33",
   "private": true,
-  "description": "BaBuLo Play monorepo — streaming, distribuição e promoção musical",
+  "description": "BaBuLo Play monorepo \u2014 streaming, distribui\u00e7\u00e3o e promo\u00e7\u00e3o musical",
   "workspaces": [
     "apps/*",
     "packages/*"
