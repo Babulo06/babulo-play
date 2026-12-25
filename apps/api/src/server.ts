@@ -415,6 +415,126 @@ app.get('/api/tracks', async (_req,res) => {
     where t.status='PUBLISHED' and r.status='PUBLISHED' order by t.created_at desc limit 100`); res.json({tracks:q.rows}); } catch(e){ console.error(e); res.status(500).json({error:'Não foi possível carregar o catálogo'}); }
 });
 
+// ===== PESQUISA GLOBAL BABULO PLAY =====
+app.get('/api/search', async (req, res) => {
+  try {
+    const term = String(req.query.q || '').trim().slice(0, 120);
+    if (term.length < 2) {
+      return res.json({ artists: [], tracks: [], releases: [] });
+    }
+
+    const like = `%${term}%`;
+
+    const [artists, tracks, releases] = await Promise.all([
+      pool.query(`
+        SELECT DISTINCT a.id, a.stage_name AS name,
+          a.photo_url AS "imageUrl", a.country
+        FROM artists a
+        JOIN releases r ON r.primary_artist_id = a.id
+        WHERE a.stage_name ILIKE $1
+          AND r.status = 'PUBLISHED'
+        ORDER BY a.stage_name
+        LIMIT 20
+      `, [like]),
+
+      pool.query(`
+        SELECT t.id, t.title,
+          COALESCE(a.stage_name, 'Artista BaBuLo') AS artist,
+          COALESCE(g.name, 'Música') AS genre,
+          r.cover_url AS "coverUrl"
+        FROM tracks t
+        LEFT JOIN track_artists ta
+          ON ta.track_id = t.id AND ta.role = 'PRIMARY'
+        LEFT JOIN artists a ON a.id = ta.artist_id
+        LEFT JOIN genres g ON g.id = t.genre_id
+        LEFT JOIN releases r ON r.id = t.primary_release_id
+        WHERE t.status = 'PUBLISHED'
+          AND r.status = 'PUBLISHED'
+          AND (
+            t.title ILIKE $1
+            OR a.stage_name ILIKE $1
+            OR g.name ILIKE $1
+          )
+        ORDER BY t.created_at DESC
+        LIMIT 30
+      `, [like]),
+
+      pool.query(`
+        SELECT r.id, r.title, r.type,
+          r.cover_url AS "coverUrl",
+          r.release_date AS "releaseDate",
+          a.stage_name AS artist
+        FROM releases r
+        LEFT JOIN artists a ON a.id = r.primary_artist_id
+        WHERE r.status = 'PUBLISHED'
+          AND r.type IN ('ALBUM', 'EP')
+          AND (
+            r.title ILIKE $1
+            OR a.stage_name ILIKE $1
+          )
+        ORDER BY r.created_at DESC
+        LIMIT 20
+      `, [like])
+    ]);
+
+    res.json({
+      artists: artists.rows,
+      tracks: tracks.rows,
+      releases: releases.rows
+    });
+
+  } catch (error) {
+    console.error('Erro na pesquisa global:', error);
+    res.status(500).json({
+      error: 'Não foi possível pesquisar o catálogo.'
+    });
+  }
+});
+
+// ===== PESQUISA DE CATÁLOGOS DDEX/ERN =====
+app.get('/api/search/ddex', auth, adminOnly, async (req, res) => {
+  try {
+    const term = String(req.query.q || '').trim().slice(0, 120);
+
+    if (term.length < 2) {
+      return res.json({ messages: [] });
+    }
+
+    const like = `%${term}%`;
+
+    const result = await pool.query(`
+      SELECT
+        id,
+        partner_code,
+        message_id,
+        message_type,
+        sender_name,
+        status,
+        release_count,
+        received_at,
+        reviewed_at,
+        review_note,
+        published_release_ids
+      FROM inbound_ddex_messages
+      WHERE partner_code ILIKE $1
+        OR message_id ILIKE $1
+        OR COALESCE(sender_name, '') ILIKE $1
+        OR parsed_catalog::text ILIKE $1
+      ORDER BY received_at DESC
+      LIMIT 30
+    `, [like]);
+
+    res.json({ messages: result.rows });
+
+  } catch (error) {
+    console.error('Erro na pesquisa DDEX:', error);
+    res.status(500).json({
+      error: 'Não foi possível pesquisar os catálogos DDEX/ERN.'
+    });
+  }
+});
+
+
 
 app.post('/api/releases', auth, artistOnly, async (req:AuthedRequest,res) => {
   const { title, type='SINGLE', genreId, language, country, releaseDate, preReleaseDate, coverUrl, description, upc, ean, labelName, phonographicCopyright, copyrightText } = req.body || {};
