@@ -101,7 +101,7 @@ async function ensureDatabaseSchema() {
       .trim();
     await pool.query(schema);
 
-    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql']) {
+    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql']) {
       const migrationPath = path.join(migrationsDir, file);
       if (!fs.existsSync(migrationPath)) throw new Error(`Migração não encontrada: ${migrationPath}`);
       await pool.query(fs.readFileSync(migrationPath, 'utf8'));
@@ -2547,16 +2547,16 @@ app.post('/api/inbound/ddex/assets',ddexInboundAuthorized,ddexAssetUpload.single
   }catch(e:any){if(file?.path)await fs.promises.unlink(file.path).catch(()=>{});console.error('DDEX asset upload error:',e);res.status(500).json({error:'Não foi possível guardar o ficheiro DDEX.'});}
 });
 app.get('/api/owner/inbound/ddex',auth,ownerOnly,async(_req,res)=>{
-  const rows=(await pool.query(`select m.id,m.partner_code,m.message_id,m.message_type,m.sender_name,m.sender_party_id,m.status,m.release_count,m.received_at,m.reviewed_at,m.review_note,m.payload_sha256,m.published_release_ids,
+  const rows=(await pool.query(`select m.id,m.partner_code,m.message_id,m.message_type,m.sender_name,m.sender_party_id,m.status,m.release_count,m.received_at,m.reviewed_at,m.review_note,m.payload_sha256,m.published_release_ids,m.associated_artist_id,ar.stage_name as associated_artist_name,
     (select count(*)::int from inbound_ddex_assets a where a.message_id=m.id) asset_count,
     (select count(*)::int from inbound_ddex_assets a where a.message_id=m.id and a.asset_type='AUDIO') audio_count,
     (select count(*)::int from inbound_ddex_assets a where a.message_id=m.id and a.asset_type='ARTWORK') artwork_count
-    from inbound_ddex_messages m order by m.received_at desc limit 200`)).rows;
+    from inbound_ddex_messages m left join artists ar on ar.id=m.associated_artist_id order by m.received_at desc limit 200`)).rows;
   res.json({messages:rows});
 });
 app.get('/api/owner/inbound/ddex/:id',auth,ownerOnly,async(req,res)=>{
-  const row=(await pool.query(`select id,partner_code,message_id,message_type,sender_name,sender_party_id,status,release_count,parsed_catalog,xml_payload,payload_sha256,received_at,reviewed_at,review_note,published_release_ids
-    from inbound_ddex_messages where id=$1`,[req.params.id])).rows[0];
+  const row=(await pool.query(`select m.id,m.partner_code,m.message_id,m.message_type,m.sender_name,m.sender_party_id,m.status,m.release_count,m.parsed_catalog,m.xml_payload,m.payload_sha256,m.received_at,m.reviewed_at,m.review_note,m.published_release_ids,m.associated_artist_id,ar.stage_name as associated_artist_name
+    from inbound_ddex_messages m left join artists ar on ar.id=m.associated_artist_id where m.id=$1`,[req.params.id])).rows[0];
   if(!row)return res.status(404).json({error:'Mensagem DDEX não encontrada.'});
   const assets=(await pool.query(`select id,resource_reference,asset_type,original_name,storage_key,mime_type,size_bytes,sha256,status,created_at from inbound_ddex_assets where message_id=$1 order by asset_type,resource_reference`,[row.id])).rows;
   const artists=(await pool.query(`select id,stage_name,country,status from artists where status='ACTIVE' order by stage_name limit 500`)).rows;
@@ -2569,10 +2569,12 @@ app.post('/api/owner/inbound/ddex/:id/decision',auth,ownerOnly,async(req:AuthedR
   try{
     await client.query('BEGIN');
     const message=(await client.query(`select * from inbound_ddex_messages where id=$1 for update`,[req.params.id])).rows[0];
-    if(!message||!['RECEIVED','NEEDS_REVIEW'].includes(message.status)){await client.query('ROLLBACK');return res.status(409).json({error:'Mensagem inexistente ou já revista.'});}
+    if(!message){await client.query('ROLLBACK');return res.status(404).json({error:'Mensagem DDEX não encontrada.'});}
+    if(!['RECEIVED','NEEDS_REVIEW'].includes(message.status)){await client.query('ROLLBACK');return res.status(409).json({error:message.status==='PUBLISHED'?'Este catálogo já foi publicado.':'Esta mensagem já foi revista e não aceita outra decisão.'});}
     if(status==='REJECTED'){
-      const note=String(req.body?.note||'').slice(0,2000);
-      const row=(await client.query(`update inbound_ddex_messages set status='REJECTED',reviewed_by=$1,reviewed_at=now(),review_note=$2 where id=$3 returning id,status,reviewed_at,review_note`,[req.user!.id,note,message.id])).rows[0];
+      const note=String(req.body?.note||'').trim().slice(0,2000);
+      if(!note){await client.query('ROLLBACK');return res.status(400).json({error:'Indica o motivo da rejeição.'});}
+      const row=(await client.query(`update inbound_ddex_messages set status='REJECTED',associated_artist_id=null,reviewed_by=$1,reviewed_at=now(),review_note=$2 where id=$3 returning id,status,reviewed_at,review_note`,[req.user!.id,note,message.id])).rows[0];
       await client.query('COMMIT');await audit(req.user!.id,'DDEX_INBOUND_REJECTED','inbound_ddex_message',row.id,{note});return res.json({ok:true,message:row});
     }
     const artistId=String(req.body?.artistId||'');
@@ -2615,10 +2617,10 @@ app.post('/api/owner/inbound/ddex/:id/decision',auth,ownerOnly,async(req:AuthedR
       publishedIds.push(release.id);
     }
     const note=String(req.body?.note||'').slice(0,2000);
-    const updated=(await client.query(`update inbound_ddex_messages set status='IMPORTED',reviewed_by=$1,reviewed_at=now(),review_note=$2,published_release_ids=$3::jsonb where id=$4 returning id,status,reviewed_at,review_note,published_release_ids`,[req.user!.id,note,JSON.stringify(publishedIds),message.id])).rows[0];
+    const updated=(await client.query(`update inbound_ddex_messages set status='PUBLISHED',associated_artist_id=$5,reviewed_by=$1,reviewed_at=now(),review_note=$2,published_release_ids=$3::jsonb where id=$4 returning id,status,associated_artist_id,reviewed_at,review_note,published_release_ids`,[req.user!.id,note,JSON.stringify(publishedIds),message.id,artist.id])).rows[0];
     await client.query(`update inbound_ddex_assets set status='LINKED' where message_id=$1`,[message.id]);
     await client.query('COMMIT');
-    await audit(req.user!.id,'DDEX_INBOUND_IMPORTED','inbound_ddex_message',message.id,{artistId,releaseIds:publishedIds});
+    await audit(req.user!.id,'DDEX_INBOUND_PUBLISHED','inbound_ddex_message',message.id,{artistId,releaseIds:publishedIds});
     return res.json({ok:true,message:updated,publishedReleaseIds:publishedIds,notice:'Catálogo aprovado e publicado no catálogo BaBuLo Play.'});
   }catch(e:any){try{await client.query('ROLLBACK');}catch{}console.error('DDEX review/publication error:',e);return res.status(500).json({error:e?.message||'Não foi possível aprovar e publicar o catálogo.'});}
   finally{client.release();}
