@@ -290,11 +290,77 @@ function formatTime(value:number){
   <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>SUA BIBLIOTECA</p><button onClick={()=>setMenu('Músicas Curtidas')}>♡ Músicas Curtidas</button><button onClick={()=>setMenu('Downloads')}>⇩ Downloads</button><button onClick={()=>setMenu('Histórico')}>◷ Histórico</button></div><div className="sidePremium"><img src={img.logo} alt=""/><b>BaBuLo Premium</b><span>Mais música. Menos anúncios.</span><button onClick={()=>setMenu('Premium')}>Conhecer Premium</button></div></aside>
   <section className="content"><header className="topbar"><div className="mobileBrand"><img src={img.logo} alt="BaBuLo Play"/></div><div className="search"><span>⌕</span><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Pesquisar artistas, músicas, álbuns, playlists..."/></div>{query.trim().length>=2&&(
 <div className="searchResults">
-{searchLoading&&<p>A pesquisar...</p>}
-{searchError&&<p>{searchError}</p>}
-{globalSearch.artists.map((a:any)=><div key={a.id}>Artista: {a.name}</div>)}
-{globalSearch.tracks.map((t:any)=><div key={t.id}>Música: {t.title} — {t.artist}</div>)}
-{globalSearch.releases.map((r:any)=><div key={r.id}>Álbum: {r.title}</div>)}
+  {searchLoading && <p>A pesquisar...</p>}
+  {searchError && <p>{searchError}</p>}
+
+  {globalSearch?.artists?.length > 0 && (
+    <div className="searchCategory">
+      <h4>ARTISTAS</h4>
+      {globalSearch.artists.map((a: any) => (
+        <button
+          type="button"
+          className="searchResult"
+          key={a.id}
+          onClick={() => {
+            setMenu('Artistas');
+            setQuery('');
+          }}
+        >
+          <img src={a.imageUrl || img.logo} alt="" />
+          <span>
+            <strong>{a.name}</strong>
+            <small>Artista</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  )}
+
+  {globalSearch?.tracks?.length > 0 && (
+    <div className="searchCategory">
+      <h4>MÚSICAS</h4>
+      {globalSearch.tracks.map((t: any) => (
+        <button
+          type="button"
+          className="searchResult"
+          key={t.id}
+          onClick={() => {
+            play(t);
+            setQuery('');
+          }}
+        >
+          <img src={t.coverUrl || img.cover} alt="" />
+          <span>
+            <strong>{t.title}</strong>
+            <small>{t.artist}</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  )}
+
+  {globalSearch?.releases?.length > 0 && (
+    <div className="searchCategory">
+      <h4>ÁLBUNS</h4>
+      {globalSearch.releases.map((r: any) => (
+        <button
+          type="button"
+          className="searchResult"
+          key={r.id}
+          onClick={() => {
+            setMenu('Álbuns');
+            setQuery('');
+          }}
+        >
+          <img src={r.coverUrl || r.cover || img.cover} alt="" />
+          <span>
+            <strong>{r.title}</strong>
+            <small>Álbum</small>
+          </span>
+        </button>
+      ))}
+    </div>
+  )}
 </div>
 )}<button className="bell" onClick={()=>setNotificationsOpen(v=>!v)} title="Notificações">♧</button>{token?<div className="profile clickable" onClick={()=>{const next=!dashboard;setDashboard(next);localStorage.setItem('babulo_dashboard',next?'1':'0');if(next&&isArtist)loadReleases()}}><img src={img.face} alt="Perfil"/><div><b>{me?.user?.email||'Minha conta'}</b><small>{isArtist?'Artista':'Ouvinte'}</small></div><span>⌄</span></div>:<button className="loginTop" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>Entrar</button>}</header>
    {dashboard&&token&&<section className="dashboard"><div><small>ÁREA AUTENTICADA</small><h2>{isArtist?'Painel do Artista':'Minha conta'}</h2><p>{isArtist?'Prepara, valida e envia os teus lançamentos para a equipa BaBuLo.':'A tua conta de ouvinte está ligada ao backend.'}</p>{isArtist&&<><button className="primary" onClick={()=>{setEditingReleaseId(null);setReleaseOpen(true);setReleaseMsg('')}}>＋ Novo lançamento</button></>}</div>{isArtist&&<><div className="releaseList"><h3>📝 Rascunhos e pendentes</h3>{draftReleases.length?<div>{draftReleases.map(r=><div className="releaseRow draftRow" key={r.id} onClick={()=>{setEditingReleaseId(r.id);setReleaseOpen(true);setReleaseMsg('')}} style={{cursor:'pointer'}}><span><b>{r.title||'Sem título'}</b><small>{r.type} · {r.status||'DRAFT'}</small><em>Clicar para continuar →</em></span><button type="button" className="outline danger smallDanger" onClick={async(e)=>{e.stopPropagation();if(!confirm(`Eliminar o lançamento “${r.title||'Sem título'}” e todas as suas faixas?`))return;try{const rr=await fetch(API+`/api/releases/${r.id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});const dd=await rr.json();if(!rr.ok)throw Error(dd.error||'Não foi possível eliminar o lançamento');setReleases(v=>v.filter(x=>x.id!==r.id));setReleaseMsg('');}catch(e:any){setReleaseMsg(e.message)}}}>🗑️ Eliminar álbum</button></div>)}</div>:<p>Nenhum lançamento pendente.</p>}</div><div className="releaseList"><h3>Os meus lançamentos</h3>{releases.length?<div>{releases.map(r=><div className="releaseRow" key={r.id}><span>{r.title}</span><small>{r.type} · {r.status||'DRAFT'}</small></div>)}</div>:<p>Nenhum lançamento criado ainda.</p>}</div></>}<button className="outline" onClick={logout}>Sair</button></section>}
