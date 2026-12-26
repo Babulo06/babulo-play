@@ -49,8 +49,8 @@
 .search {
   position: relative;
 }
-
-max-height: none;
+.searchResults {
+  max-height: none;
   overflow: visible;
   box-shadow: none;
 }
