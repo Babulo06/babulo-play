@@ -5,6 +5,12 @@ type Track={id:string;title:string;artist:string;genre:string;coverUrl:string|nu
 type Release={id:string;title:string;type:string;cover_url?:string|null;status?:string};
 const API=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000';
 const img={logo:'/media/babulo-play-logo.jpg',cover:'/media/amanha-de-manha.jpeg',face:'/media/young-black-baby-portrait.jpeg',main:'/media/young-black-baby-main.jpg',live:'/media/young-black-baby-live.jpeg'};
+const mediaUrl=(value:any,fallback:string)=>{
+  if(!value)return fallback;
+  const url=String(value);
+  if(/^https?:\/\//i.test(url))return url;
+  return API.replace(/\/$/,'')+'/'+url.replace(/^\/+/,'');
+};
 const demoTracks:Track[]=[
  {id:'1',title:'Amanhã De Manhã',artist:'Young Black Baby',genre:'Rap / Hip-Hop',coverUrl:img.cover,audioUrl:'/media/amanha-de-manha.mp3'},
  {id:'2',title:'Café',artist:'Young Black Baby',genre:'Rap / Hip-Hop',coverUrl:img.live,audioUrl:'/media/cafe.mp3'},
@@ -48,10 +54,19 @@ const [searchError,setSearchError]=useState('');
 
    if(!cancelled){
     setGlobalSearch({
-     artists:data.artists||[],
-     tracks:data.tracks||[],
-     releases:data.releases||[]
-    });
+  artists:(data.artists||[]).map((a:any)=>({
+    ...a,
+    imageUrl:mediaUrl(a.imageUrl,img.logo)
+  })),
+  tracks:(data.tracks||[]).map((t:any)=>({
+    ...t,
+    coverUrl:mediaUrl(t.coverUrl,img.cover)
+  })),
+  releases:(data.releases||[]).map((r:any)=>({
+    ...r,
+    coverUrl:mediaUrl(r.coverUrl||r.cover,img.cover)
+  }))
+});
    }
   }catch(error:any){
    if(!cancelled){
