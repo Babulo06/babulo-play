@@ -15,7 +15,59 @@ const nav=['Início','Explorar','Biblioteca','Playlists','Artistas','Álbuns','G
 const releaseTypes=[['SINGLE','Single'],['EP','EP'],['ALBUM','Álbum'],['ALBUM_PRO','Álbum Pro']];
 export default function Home(){
  const [tracks,setTracks]=useState<Track[]>(demoTracks),[current,setCurrent]=useState<Track|null>(null),[query,setQuery]=useState(''),[playing,setPlaying]=useState(false),[menu,setMenu]=useState('Início');
+ const [globalSearch,setGlobalSearch]=useState<{artists:any[];tracks:any[];releases:any[]}>({artists:[],tracks:[],releases:[]});
+const [searchLoading,setSearchLoading]=useState(false);
+const [searchError,setSearchError]=useState('');
  useEffect(()=>{let cancelled=false;fetch(API+'/api/tracks').then(r=>r.json()).then(d=>{if(cancelled||!Array.isArray(d.tracks)||!d.tracks.length)return;setTracks(d.tracks.map((t:any)=>({...t,coverUrl:t.coverUrl?(String(t.coverUrl).startsWith('http')?t.coverUrl:API+t.coverUrl):null,audioUrl:t.audioUrl?(String(t.audioUrl).startsWith('http')?t.audioUrl:API+t.audioUrl):undefined})));}).catch(()=>{});return()=>{cancelled=true}},[]);
+ useEffect(()=>{
+ const term=query.trim();
+
+ if(term.length<2){
+  setGlobalSearch({artists:[],tracks:[],releases:[]});
+  setSearchLoading(false);
+  setSearchError('');
+  return;
+ }
+
+ let cancelled=false;
+
+ const timer=setTimeout(async()=>{
+  setSearchLoading(true);
+  setSearchError('');
+
+  try{
+   const response=await fetch(
+    API+'/api/search?q='+encodeURIComponent(term)
+   );
+
+   const data=await response.json();
+
+   if(!response.ok){
+    throw new Error(data.error||'Erro na pesquisa');
+   }
+
+   if(!cancelled){
+    setGlobalSearch({
+     artists:data.artists||[],
+     tracks:data.tracks||[],
+     releases:data.releases||[]
+    });
+   }
+  }catch(error:any){
+   if(!cancelled){
+    setSearchError(error.message||'Erro na pesquisa');
+   }
+  }finally{
+   if(!cancelled)setSearchLoading(false);
+  }
+ },300);
+
+ return()=>{
+  cancelled=true;
+  clearTimeout(timer);
+ };
+
+},[query]);
  const [authOpen,setAuthOpen]=useState(false),[authMode,setAuthMode]=useState<'login'|'register'|'forgot'|'reset'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[stageName,setStageName]=useState(''),[accountRole,setAccountRole]=useState<'LISTENER'|'ARTIST'>('LISTENER'),[authMsg,setAuthMsg]=useState(''),[showPassword,setShowPassword]=useState(false),[twoFactorChallenge,setTwoFactorChallenge]=useState<string|null>(null),[twoFactorCode,setTwoFactorCode]=useState(''),[resetToken,setResetToken]=useState('');
  const [token,setToken]=useState<string|null>(null),[me,setMe]=useState<any>(null),[dashboard,setDashboard]=useState(false),[mappingOpen,setMappingOpen]=useState(false),[profileOpen,setProfileOpen]=useState(false);
  const [likedIds,setLikedIds]=useState<string[]>([]),[historyIds,setHistoryIds]=useState<string[]>([]),[notificationsOpen,setNotificationsOpen]=useState(false);
