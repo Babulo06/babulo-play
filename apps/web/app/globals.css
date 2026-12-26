@@ -50,9 +50,27 @@
   position: relative;
 }
 .searchResults {
-  max-height: none;
-  overflow: visible;
-  box-shadow: none;
+  position: fixed;
+  top: 166px;
+  left: 265px;
+  right: 30px;
+  bottom: 90px;
+  z-index: 20;
+  overflow-y: auto;
+  background: #07090b;
+  padding: 28px;
+  border: 1px solid #20282c;
+  border-radius: 14px;
+  box-shadow: 0 15px 40px rgba(0,0,0,.5);
+}
+
+@media (max-width: 720px) {
+  .searchResults {
+    top: 135px;
+    left: 15px;
+    right: 15px;
+    bottom: 80px;
+  }
 }
 
 .searchCategory {
