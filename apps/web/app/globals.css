@@ -149,7 +149,7 @@
 /* BaBuLo Play - Pesquisa profissional estilo Spotify */
 .searchResults {
   position: fixed;
-  top: 166px;
+  top: 75px;
   left: 265px;
   width: min(760px, calc(100vw - 295px));
   max-width: 760px;
