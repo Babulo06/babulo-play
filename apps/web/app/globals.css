@@ -145,20 +145,21 @@
   }
 }
 
-/* BaBuLo Play - Pesquisa profissional */
 .searchResults {
   position: fixed;
   top: 166px;
   left: 265px;
-  width: min(620px, calc(100vw - 295px));
+  right: 30px;
+  width: auto;
+  max-width: none;
   max-height: 70vh;
   overflow-y: auto;
-  padding: 12px;
-  background: #121212;
+  padding: 20px;
+  background: #101312;
   border: 1px solid #282828;
   border-radius: 16px;
   box-shadow: 0 15px 45px rgba(0,0,0,.65);
-  z-index: 1000;
+  z-index: 10000;
 }
 
 .searchCategory {
