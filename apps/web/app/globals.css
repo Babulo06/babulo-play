@@ -145,21 +145,23 @@
   }
 }
 
+
+/* BaBuLo Play - Pesquisa profissional estilo Spotify */
 .searchResults {
   position: fixed;
   top: 166px;
   left: 265px;
-  right: 30px;
-  width: auto;
-  max-width: none;
-  max-height: 70vh;
+  width: min(760px, calc(100vw - 295px));
+  max-width: 760px;
+  max-height: calc(100vh - 190px);
   overflow-y: auto;
   padding: 20px;
   background: #101312;
-  border: 1px solid #282828;
+  border: 1px solid #282b28;
   border-radius: 16px;
-  box-shadow: 0 15px 45px rgba(0,0,0,.65);
+  box-shadow: 0 15px 45px rgba(0,0,0,0.65);
   z-index: 10000;
+  box-sizing: border-box;
 }
 
 .searchCategory {
