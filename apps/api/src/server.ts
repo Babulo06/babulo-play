@@ -401,11 +401,45 @@ app.get('/api/auth/me', auth, async (req:AuthedRequest,res) => {
 });
 
 app.get('/api/genres', async (_req,res) => res.json({genres:(await pool.query('select id,name from genres order by name')).rows}));
+app.get('/api/artists', async (_req, res) => {
+  try {
+    const artists = await pool.query(`
+      SELECT DISTINCT a.id, a.stage_name AS name,
+        a.photo_url AS "imageUrl", a.country, a.city, a.bio
+      FROM artists a
+      JOIN releases r ON r.primary_artist_id = a.id
+      WHERE r.status = 'PUBLISHED'
+      ORDER BY a.stage_name
+    `);
+    res.json({ artists: artists.rows });
+  } catch (error) {
+    console.error('Erro ao carregar artistas:', error);
+    res.status(500).json({ error: 'Não foi possível carregar os artistas.' });
+  }
+});
+
 app.get('/api/artists/:id', async (req,res) => {
   const artist = (await pool.query(`select id,stage_name,legal_name,bio,country,city,photo_url,verification_status from artists where id=$1`, [req.params.id])).rows[0];
   if (!artist) return res.status(404).json({error:'Artista não encontrado'});
-  const releases=(await pool.query(`select id,title,type,cover_url,release_date,status from releases where primary_artist_id=$1 order by created_at desc`,[req.params.id])).rows;
-  res.json({artist,releases});
+  const releases=(await pool.query(`select id,title,type,cover_url,release_date,status from releases where primary_artist_id=$1 and status='PUBLISHED' order by created_at desc`,[req.params.id])).rows;
+  const tracks=(await pool.query(`
+    select distinct t.id,t.title,coalesce(g.name,'Música') genre,
+      r.cover_url "coverUrl",
+      case when tf.storage_key is not null then '/media/'||tf.storage_key else null end "audioUrl"
+    from tracks t
+    left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY'
+    left join genres g on g.id=t.genre_id
+    left join releases r on r.id=t.primary_release_id
+    left join lateral (
+      select storage_key from track_files
+      where track_id=t.id and file_type='AUDIO' and status='UPLOADED'
+      order by created_at desc limit 1
+    ) tf on true
+    where t.status='PUBLISHED' and r.status='PUBLISHED'
+      and (r.primary_artist_id=$1 or ta.artist_id=$1)
+    order by t.title
+  `,[req.params.id])).rows;
+  res.json({artist,releases,tracks});
 });
 
 app.get('/api/tracks', async (_req,res) => {
@@ -419,51 +453,42 @@ app.get('/api/tracks', async (_req,res) => {
 app.get('/api/search', async (req, res) => {
   try {
     const term = String(req.query.q || '').trim().slice(0, 120);
-    if (term.length < 2) {
+    const normalized = term.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
+    if (normalized.length < 2) {
       return res.json({ artists: [], tracks: [], releases: [] });
     }
-
-    const like = `%${term}%`;
-
+    const like = `%${normalized}%`;
     const [artists, tracks, releases] = await Promise.all([
       pool.query(`
         SELECT DISTINCT a.id, a.stage_name AS name,
           a.photo_url AS "imageUrl", a.country
         FROM artists a
         JOIN releases r ON r.primary_artist_id = a.id
-        WHERE a.stage_name ILIKE $1
-          AND r.status = 'PUBLISHED'
+        WHERE r.status = 'PUBLISHED'
+          AND regexp_replace(translate(lower(coalesce(a.stage_name,'')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g') LIKE $1
         ORDER BY a.stage_name
         LIMIT 20
       `, [like]),
-
       pool.query(`
-        SELECT t.id, t.title,
+        SELECT DISTINCT t.id, t.title,
           COALESCE(a.stage_name, 'Artista BaBuLo') AS artist,
           COALESCE(g.name, 'Música') AS genre,
           r.cover_url AS "coverUrl"
         FROM tracks t
-        LEFT JOIN track_artists ta
-          ON ta.track_id = t.id AND ta.role = 'PRIMARY'
+        LEFT JOIN track_artists ta ON ta.track_id = t.id AND ta.role = 'PRIMARY'
         LEFT JOIN artists a ON a.id = ta.artist_id
         LEFT JOIN genres g ON g.id = t.genre_id
         LEFT JOIN releases r ON r.id = t.primary_release_id
         WHERE t.status = 'PUBLISHED'
           AND r.status = 'PUBLISHED'
           AND (
-  translate(lower(t.title), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
-    LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
-
-  OR translate(lower(COALESCE(a.stage_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
-    LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
-
-  OR translate(lower(COALESCE(g.name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
-    LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
-)
-        ORDER BY t.created_at DESC
+            regexp_replace(translate(lower(coalesce(t.title,'')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g') LIKE $1
+            OR regexp_replace(translate(lower(coalesce(a.stage_name,'')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g') LIKE $1
+            OR regexp_replace(translate(lower(coalesce(g.name,'')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g') LIKE $1
+          )
+        ORDER BY t.title
         LIMIT 30
       `, [like]),
-
       pool.query(`
         SELECT r.id, r.title, r.type,
           r.cover_url AS "coverUrl",
@@ -474,25 +499,21 @@ app.get('/api/search', async (req, res) => {
         WHERE r.status = 'PUBLISHED'
           AND r.type IN ('ALBUM', 'EP')
           AND (
-            r.title ILIKE $1
-            OR a.stage_name ILIKE $1
+            regexp_replace(translate(lower(coalesce(r.title,'')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g') LIKE $1
+            OR regexp_replace(translate(lower(coalesce(a.stage_name,'')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc'), '[^a-z0-9]', '', 'g') LIKE $1
           )
         ORDER BY r.created_at DESC
         LIMIT 20
       `, [like])
     ]);
-
     res.json({
       artists: artists.rows,
       tracks: tracks.rows,
       releases: releases.rows
     });
-
   } catch (error) {
     console.error('Erro na pesquisa global:', error);
-    res.status(500).json({
-      error: 'Não foi possível pesquisar o catálogo.'
-    });
+    res.status(500).json({ error: 'Não foi possível pesquisar o catálogo.' });
   }
 });
 

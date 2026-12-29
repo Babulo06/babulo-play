@@ -20,11 +20,19 @@ const demoTracks:Track[]=[
 const nav=['Início','Explorar','Biblioteca','Playlists','Artistas','Álbuns','Géneros','Premium'];
 const releaseTypes=[['SINGLE','Single'],['EP','EP'],['ALBUM','Álbum'],['ALBUM_PRO','Álbum Pro']];
 export default function Home(){
- const [tracks,setTracks]=useState<Track[]>(demoTracks),[current,setCurrent]=useState<Track|null>(null),[query,setQuery]=useState(''),[playing,setPlaying]=useState(false),[menu,setMenu]=useState('Início');
+ const [tracks,setTracks]=useState<Track[]>([]),[current,setCurrent]=useState<Track|null>(null),[query,setQuery]=useState(''),[playing,setPlaying]=useState(false),[menu,setMenu]=useState('Início');
  const [globalSearch,setGlobalSearch]=useState<{artists:any[];tracks:any[];releases:any[]}>({artists:[],tracks:[],releases:[]});
 const [searchLoading,setSearchLoading]=useState(false);
 const [searchError,setSearchError]=useState('');
- useEffect(()=>{let cancelled=false;fetch(API+'/api/tracks').then(r=>r.json()).then(d=>{if(cancelled||!Array.isArray(d.tracks)||!d.tracks.length)return;setTracks(d.tracks.map((t:any)=>({...t,coverUrl:t.coverUrl?(String(t.coverUrl).startsWith('http')?t.coverUrl:API+t.coverUrl):null,audioUrl:t.audioUrl?(String(t.audioUrl).startsWith('http')?t.audioUrl:API+t.audioUrl):undefined})));}).catch(()=>{});return()=>{cancelled=true}},[]);
+ const [artists,setArtists]=useState<any[]>([]),[artistProfile,setArtistProfile]=useState<any|null>(null),[artistProfileLoading,setArtistProfileLoading]=useState(false),[artistProfileError,setArtistProfileError]=useState('');
+ useEffect(()=>{
+  let cancelled=false;
+  fetch(API+'/api/artists').then(r=>r.json()).then(d=>{
+    if(!cancelled)setArtists(Array.isArray(d.artists)?d.artists:[]);
+  }).catch(()=>{if(!cancelled)setArtists([])});
+  return()=>{cancelled=true};
+ },[]);
+ useEffect(()=>{let cancelled=false;fetch(API+'/api/tracks').then(r=>r.json()).then(d=>{if(cancelled||!Array.isArray(d.tracks))return;setTracks(d.tracks.map((t:any)=>({...t,coverUrl:t.coverUrl?(String(t.coverUrl).startsWith('http')?t.coverUrl:API+t.coverUrl):null,audioUrl:t.audioUrl?(String(t.audioUrl).startsWith('http')?t.audioUrl:API+t.audioUrl):undefined})));}).catch(()=>{});return()=>{cancelled=true}},[]);
  useEffect(()=>{
  const term=query.trim();
 
@@ -301,6 +309,32 @@ function formatTime(value:number){
  if(token&&isArtist)return <ArtistWorkspace token={token} me={me} onLogout={logout}/>;
  if(token&&role==='OWNER')return <OwnerWorkspace token={token} me={me} onLogout={logout}/>;
  if(token&&role==='ADMIN')return <AdminPersonalWorkspace token={token} me={me} onLogout={logout}/>;
+ async function openArtistProfile(artistId:string){
+  setArtistProfileLoading(true);
+  setArtistProfileError('');
+  setArtistProfile(null);
+  setMenu('Artistas');
+  setQuery('');
+  try{
+    const response=await fetch(API+'/api/artists/'+encodeURIComponent(artistId));
+    const data=await response.json();
+    if(!response.ok)throw new Error(data.error||'Não foi possível abrir o perfil do artista.');
+    setArtistProfile({
+      ...data,
+      tracks:(data.tracks||[]).map((t:any)=>({
+        ...t,
+        artist:data.artist?.stage_name||'Artista BaBuLo',
+        coverUrl:mediaUrl(t.coverUrl,img.cover),
+        audioUrl:t.audioUrl?mediaUrl(t.audioUrl,''):undefined
+      })),
+      releases:(data.releases||[]).map((r:any)=>({...r,coverUrl:mediaUrl(r.cover_url,img.cover)}))
+    });
+  }catch(error:any){
+    setArtistProfileError(error.message||'Erro ao abrir o perfil do artista.');
+  }finally{
+    setArtistProfileLoading(false);
+  }
+ }
  return <main className="app">
   <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>SUA BIBLIOTECA</p><button onClick={()=>setMenu('Músicas Curtidas')}>♡ Músicas Curtidas</button><button onClick={()=>setMenu('Downloads')}>⇩ Downloads</button><button onClick={()=>setMenu('Histórico')}>◷ Histórico</button></div><div className="sidePremium"><img src={img.logo} alt=""/><b>BaBuLo Premium</b><span>Mais música. Menos anúncios.</span><button onClick={()=>setMenu('Premium')}>Conhecer Premium</button></div></aside>
   <section className="content">
@@ -364,10 +398,7 @@ function formatTime(value:number){
           type="button"
           className="searchResult"
           key={a.id}
-          onClick={() => {
-            setMenu('Artistas');
-            setQuery('');
-          }}
+          onClick={() => openArtistProfile(a.id)}
         >
           <img src={a.imageUrl || img.logo} alt="" />
           <span>
@@ -435,7 +466,35 @@ function formatTime(value:number){
     {menu==='Músicas Curtidas'&&<div className="libraryView"><h2>♡ Músicas Curtidas</h2><p>As músicas que guardaste ficam aqui.</p><div className="cards">{tracks.filter(t=>likedIds.includes(t.id)).map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div></div>}
     {menu==='Histórico'&&<div className="libraryView"><h2>◷ Histórico</h2><p>As últimas músicas que ouviste.</p><div className="cards">{historyIds.map(id=>tracks.find(t=>t.id===id)).filter(Boolean).map(t=><button className="card" key={t!.id} onClick={()=>play(t!)}><div className="cardImg"><img src={t!.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t!.title}</strong><small>{t!.artist}</small></button>)}</div></div>}
     {menu==='Downloads'&&<div className="emptyPanel"><h2>⇩ Downloads</h2><p>As músicas disponíveis para download aparecerão aqui. O sistema mantém os downloads separados da biblioteca online.</p></div>}
-    {(menu==='Artistas'||menu==='Álbuns'||menu==='Playlists'||menu==='Géneros')&&<div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{menu==='Artistas'?t.artist:t.title}</strong><small>{menu==='Géneros'?t.genre:menu==='Playlists'?'Playlist BaBuLo':t.artist}</small></button>)}</div>}
+    {menu==='Artistas'&&(
+      artistProfile?(
+        <div className="artistProfileView">
+          <button className="outline" onClick={()=>setArtistProfile(null)}>← Voltar à lista de artistas</button>
+          {artistProfileLoading&&<p>A carregar perfil do artista...</p>}
+          {artistProfileError&&<p>{artistProfileError}</p>}
+          {artistProfile.artist&&<>
+            <div className="artistProfileHeader">
+              <img src={mediaUrl(artistProfile.artist.photo_url,img.face)} alt={artistProfile.artist.stage_name||'Artista'}/>
+              <div><small>PERFIL DO ARTISTA</small><h2>{artistProfile.artist.stage_name}</h2>
+                <p>{[artistProfile.artist.city,artistProfile.artist.country].filter(Boolean).join(' · ')}</p>
+                {artistProfile.artist.bio&&<p>{artistProfile.artist.bio}</p>}
+              </div>
+            </div>
+            <h3>Músicas</h3>
+            {artistProfile.tracks?.length?<div className="cards">{artistProfile.tracks.map((t:Track)=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.genre}</small></button>)}</div>:<p>Este artista ainda não tem músicas publicadas.</p>}
+            <h3>Álbuns e EPs</h3>
+            {artistProfile.releases?.length?<div className="cards">{artistProfile.releases.map((r:any)=><div className="card" key={r.id}><div className="cardImg"><img src={r.coverUrl||img.cover} alt=""/></div><strong>{r.title}</strong><small>{r.type}</small></div>)}</div>:<p>Não existem álbuns ou EPs publicados.</p>}
+          </>}
+        </div>
+      ):(
+        <div className="cards">{artists.map((a:any)=><button className="card" key={a.id} onClick={()=>openArtistProfile(a.id)}>
+          <div className="cardImg"><img src={mediaUrl(a.imageUrl,img.face)} alt={a.name||'Artista'}/><span>↗</span></div>
+          <strong>{a.name}</strong><small>{[a.city,a.country].filter(Boolean).join(' · ')||'Ver perfil do artista'}</small>
+        </button>)}
+        {!artists.length&&<p>Ainda não existem artistas com lançamentos publicados.</p>}</div>
+      )
+    )}
+    {(menu==='Álbuns'||menu==='Playlists'||menu==='Géneros')&&<div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{menu==='Géneros'?t.genre:menu==='Playlists'?'Playlist BaBuLo':t.artist}</small></button>)}</div>}
     {menu==='Premium'&&<div className="premiumView"><h2>BaBuLo Premium</h2><p>Desfruta da experiência premium da BaBuLo Play com menos interrupções e benefícios exclusivos.</p><div className="premiumPlans"><button className="primary" onClick={()=>{setAuthOpen(true);setAuthMode(token?'login':'register')}}>Conhecer planos</button></div></div>}
     {(menu==='Ajuda'||menu==='Privacidade'||menu==='Termos')&&<div className="emptyPanel"><h2>{menu}</h2><p>Esta secção da BaBuLo Play está preparada para receber o conteúdo oficial. Enquanto isso, podes continuar a ouvir música e gerir a tua conta.</p></div>}
    </section>}
