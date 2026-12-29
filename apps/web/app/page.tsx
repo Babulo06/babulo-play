@@ -12,12 +12,6 @@ const mediaUrl=(value:any,fallback:string)=>{
   return API.replace(/\/$/,'')+'/'+url.replace(/^\/+/,'');
 };
 const normalizeSearch=(value:any)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const demoTracks:Track[]=[
- {id:'1',title:'Amanhã De Manhã',artist:'Young Black Baby',genre:'Rap / Hip-Hop',coverUrl:img.cover,audioUrl:'/media/amanha-de-manha.mp3'},
- {id:'2',title:'Café',artist:'Young Black Baby',genre:'Rap / Hip-Hop',coverUrl:img.live,audioUrl:'/media/cafe.mp3'},
- {id:'3',title:'Amanhã De Manhã — Remix',artist:'Young Black Baby',genre:'Afro Rap',coverUrl:img.cover},
- {id:'4',title:'Young Black Baby',artist:'Young Black Baby',genre:'Artista em destaque',coverUrl:img.face},
-];
 const nav=['Início','Explorar','Biblioteca','Playlists','Artistas','Álbuns','Géneros','Premium'];
 const releaseTypes=[['SINGLE','Single'],['EP','EP'],['ALBUM','Álbum'],['ALBUM_PRO','Álbum Pro']];
 export default function Home(){
@@ -77,11 +71,11 @@ const [searchError,setSearchError]=useState('');
     ...a,
     imageUrl:mediaUrl(a.imageUrl,img.logo)
   })),
-  tracks:[...(data.tracks||[]).map((t:any)=>({
+  tracks:(data.tracks||[]).map((t:any)=>({
     ...t,
     coverUrl:mediaUrl(t.coverUrl,img.cover),
     audioUrl:t.audioUrl?mediaUrl(t.audioUrl,''):undefined
-  })),...demoTracks.filter((t:any)=>normalizeSearch(term).length>=2 && normalizeSearch(`${t.title} ${t.artist} ${t.genre}`).includes(normalizeSearch(term)) && !(data.tracks||[]).some((x:any)=>normalizeSearch(x.title)===normalizeSearch(t.title)))],
+  })),
   releases:(data.releases||[]).map((r:any)=>({
     ...r,
     coverUrl:mediaUrl(r.coverUrl||r.cover,img.cover)
@@ -249,6 +243,7 @@ useEffect(()=>{
 },[current]);
  
  const filtered=useMemo(()=>tracks.filter(t=>`${t.title} ${t.artist} ${t.genre}`.toLowerCase().includes(query.toLowerCase())),[tracks,query]);
+ const featuredTracks=useMemo(()=>tracks.filter(t=>normalizeSearch(t.artist)==='youngblackbaby').slice(0,4),[tracks]);
  useEffect(()=>{try{setLikedIds(JSON.parse(localStorage.getItem('babulo_liked')||'[]'));setHistoryIds(JSON.parse(localStorage.getItem('babulo_history')||'[]'))}catch{}},[]);
  function toggleLiked(t:Track){setLikedIds(prev=>{const next=prev.includes(t.id)?prev.filter(id=>id!==t.id):[...prev,t.id];localStorage.setItem('babulo_liked',JSON.stringify(next));return next})}
  function play(t:Track){
@@ -557,7 +552,7 @@ function formatTime(value:number){
     {(menu==='Ajuda'||menu==='Privacidade'||menu==='Termos')&&<div className="emptyPanel"><h2>{menu}</h2><p>Esta secção da BaBuLo Play está preparada para receber o conteúdo oficial. Enquanto isso, podes continuar a ouvir música e gerir a tua conta.</p></div>}
    </section>}
    {mappingOpen&&token&&isArtist&&<ArtistPlatformProfiles token={token} onClose={()=>setMappingOpen(false)}/>}
-   {menu==='Início'&&<><section className="hero"><div className="heroText"><small>ARTISTA EM DESTAQUE</small><h1>Young<br/><em>Black Baby</em></h1><p>Música • atitude • realidade</p><div className="heroActions"><button className="primary" onClick={()=>play(demoTracks[0])}>▶ Ouvir agora</button><button className="outline" onClick={()=>toggleLiked(demoTracks[0])}>{likedIds.includes(demoTracks[0].id)?'✓ Na minha biblioteca':'＋ Minha biblioteca'}</button></div></div><div className="heroImage"><img src={img.main} alt="Young Black Baby" /></div><div className="heroTracks"><h3>Músicas em destaque</h3>{demoTracks.map((t,i)=><button key={t.id} onClick={()=>play(t)}><b>{i+1}</b><img src={t.coverUrl||img.cover} alt=""/><span><strong>{t.title}</strong><small>{t.artist}</small></span><i>{current?.id===t.id&&playing?'Ⅱ':'▶'}</i></button>)}</div></section>
+   {menu==='Início'&&<><section className="hero"><div className="heroText"><small>ARTISTA EM DESTAQUE</small><h1>Young<br/><em>Black Baby</em></h1><p>Música • atitude • realidade</p><div className="heroActions">{featuredTracks[0]&&<><button className="primary" onClick={()=>play(featuredTracks[0])}>▶ Ouvir agora</button><button className="outline" onClick={()=>toggleLiked(featuredTracks[0])}>{likedIds.includes(featuredTracks[0].id)?'✓ Na minha biblioteca':'＋ Minha biblioteca'}</button></>}</div></div><div className="heroImage"><img src={img.main} alt="Young Black Baby" /></div><div className="heroTracks"><h3>Músicas em destaque</h3>{featuredTracks.map((t,i)=><button key={t.id} onClick={()=>play(t)}><b>{i+1}</b><img src={t.coverUrl||img.cover} alt=""/><span><strong>{t.title}</strong><small>{t.artist}</small></span><i>{current?.id===t.id&&playing?'Ⅱ':'▶'}</i></button>)}</div></section>
    <AdSlot token={token}/>
    <SectionTitle title="Lançamentos recentes"/><div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl || img.cover} alt="" /><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div>
    <section className="platformBanner"><img src={img.main} alt="BaBuLo Play"/><div><small>A TUA PLATAFORMA MUSICAL</small><h2>A música africana<br/>tem uma nova casa.</h2><p>Ouve, descobre, apoia artistas e promove os teus lançamentos.</p><button className="primary" onClick={()=>setMenu('Explorar')}>Explorar BaBuLo Play</button></div></section>
