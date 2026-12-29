@@ -451,10 +451,15 @@ app.get('/api/search', async (req, res) => {
         WHERE t.status = 'PUBLISHED'
           AND r.status = 'PUBLISHED'
           AND (
-            t.title ILIKE $1
-            OR a.stage_name ILIKE $1
-            OR g.name ILIKE $1
-          )
+  translate(lower(t.title), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+    LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+
+  OR translate(lower(COALESCE(a.stage_name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+    LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+
+  OR translate(lower(COALESCE(g.name, '')), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+    LIKE translate(lower($1), 'áàâãäéèêëíìîïóòôõöúùûüç', 'aaaaaeeeeiiiiooooouuuuc')
+)
         ORDER BY t.created_at DESC
         LIMIT 30
       `, [like]),
