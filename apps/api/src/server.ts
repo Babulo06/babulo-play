@@ -101,7 +101,7 @@ async function ensureDatabaseSchema() {
       .trim();
     await pool.query(schema);
 
-    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql']) {
+    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql']) {
       const migrationPath = path.join(migrationsDir, file);
       if (!fs.existsSync(migrationPath)) throw new Error(`Migração não encontrada: ${migrationPath}`);
       await pool.query(fs.readFileSync(migrationPath, 'utf8'));
@@ -439,7 +439,18 @@ app.get('/api/artists/:id', async (req,res) => {
       and (r.primary_artist_id=$1 or ta.artist_id=$1)
     order by t.title
   `,[req.params.id])).rows;
-  res.json({artist,releases,tracks});
+  const followers=(await pool.query('select count(*)::int as total from artist_follows where artist_id=$1',[req.params.id])).rows[0]?.total||0;
+  res.json({artist:{...artist,followers},releases,tracks});
+});
+
+app.post('/api/artists/:id/follow', auth, async (req:AuthedRequest,res) => {
+  const artist=(await pool.query('select id from artists where id=$1',[req.params.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Artista não encontrado'});
+  const existing=(await pool.query('select 1 from artist_follows where artist_id=$1 and user_id=$2',[req.params.id,req.user!.id])).rowCount>0;
+  if(existing) await pool.query('delete from artist_follows where artist_id=$1 and user_id=$2',[req.params.id,req.user!.id]);
+  else await pool.query('insert into artist_follows(artist_id,user_id) values($1,$2) on conflict do nothing',[req.params.id,req.user!.id]);
+  const followers=(await pool.query('select count(*)::int as total from artist_follows where artist_id=$1',[req.params.id])).rows[0]?.total||0;
+  res.json({following:!existing,followers});
 });
 
 app.get('/api/tracks', async (_req,res) => {

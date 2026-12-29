@@ -11,6 +11,7 @@ const mediaUrl=(value:any,fallback:string)=>{
   if(/^https?:\/\//i.test(url))return url;
   return API.replace(/\/$/,'')+'/'+url.replace(/^\/+/,'');
 };
+const normalizeSearch=(value:any)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const demoTracks:Track[]=[
  {id:'1',title:'Amanhã De Manhã',artist:'Young Black Baby',genre:'Rap / Hip-Hop',coverUrl:img.cover,audioUrl:'/media/amanha-de-manha.mp3'},
  {id:'2',title:'Café',artist:'Young Black Baby',genre:'Rap / Hip-Hop',coverUrl:img.live,audioUrl:'/media/cafe.mp3'},
@@ -66,10 +67,11 @@ const [searchError,setSearchError]=useState('');
     ...a,
     imageUrl:mediaUrl(a.imageUrl,img.logo)
   })),
-  tracks:(data.tracks||[]).map((t:any)=>({
+  tracks:[...(data.tracks||[]).map((t:any)=>({
     ...t,
-    coverUrl:mediaUrl(t.coverUrl,img.cover)
-  })),
+    coverUrl:mediaUrl(t.coverUrl,img.cover),
+    audioUrl:t.audioUrl?mediaUrl(t.audioUrl,''):undefined
+  })),...demoTracks.filter((t:any)=>normalizeSearch(term).length>=2 && normalizeSearch(`${t.title} ${t.artist} ${t.genre}`).includes(normalizeSearch(term)) && !(data.tracks||[]).some((x:any)=>normalizeSearch(x.title)===normalizeSearch(t.title)))],
   releases:(data.releases||[]).map((r:any)=>({
     ...r,
     coverUrl:mediaUrl(r.coverUrl||r.cover,img.cover)
@@ -309,6 +311,23 @@ function formatTime(value:number){
  if(token&&isArtist)return <ArtistWorkspace token={token} me={me} onLogout={logout}/>;
  if(token&&role==='OWNER')return <OwnerWorkspace token={token} me={me} onLogout={logout}/>;
  if(token&&role==='ADMIN')return <AdminPersonalWorkspace token={token} me={me} onLogout={logout}/>;
+ async function toggleArtistFollow(){
+  if(!artistProfile?.artist?.id)return;
+  if(!token){setAuthMode('login');setAuthOpen(true);setAuthMsg('Entra na tua conta para seguir este artista.');return;}
+  try{
+    const r=await fetch(API+'/api/artists/'+encodeURIComponent(artistProfile.artist.id)+'/follow',{method:'POST',headers:{Authorization:`Bearer ${token}`}});
+    const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível seguir o artista.');
+    localStorage.setItem('babulo_following_'+artistProfile.artist.id,d.following?'1':'0');
+    setArtistProfile((v:any)=>v?({...v,following:d.following,artist:{...v.artist,followers:d.followers}}):v);
+  }catch(e:any){setArtistProfileError(e.message||'Erro ao atualizar seguimento.');}
+ }
+ async function shareArtist(){
+  if(!artistProfile?.artist)return;
+  const url=window.location.origin+'/?artist='+encodeURIComponent(artistProfile.artist.id);
+  const data={title:artistProfile.artist.stage_name||'Artista BaBuLo',text:`Segue ${artistProfile.artist.stage_name||'este artista'} na BaBuLo Play`,url};
+  try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(url);alert('Link do artista copiado.');}}catch(e:any){if(e?.name!=='AbortError')setArtistProfileError('Não foi possível partilhar o perfil.');}
+ }
+ useEffect(()=>{const id=new URLSearchParams(window.location.search).get('artist');if(id)openArtistProfile(id);},[]);
  async function openArtistProfile(artistId:string){
   setArtistProfileLoading(true);
   setArtistProfileError('');
@@ -321,6 +340,7 @@ function formatTime(value:number){
     if(!response.ok)throw new Error(data.error||'Não foi possível abrir o perfil do artista.');
     setArtistProfile({
       ...data,
+      following:localStorage.getItem('babulo_following_'+artistId)==='1',
       tracks:(data.tracks||[]).map((t:any)=>({
         ...t,
         artist:data.artist?.stage_name||'Artista BaBuLo',
@@ -473,14 +493,19 @@ function formatTime(value:number){
           {artistProfileLoading&&<p>A carregar perfil do artista...</p>}
           {artistProfileError&&<p>{artistProfileError}</p>}
           {artistProfile.artist&&<>
-            <div className="artistProfileHeader">
-              <img src={mediaUrl(artistProfile.artist.photo_url,img.face)} alt={artistProfile.artist.stage_name||'Artista'}/>
-              <div><small>PERFIL DO ARTISTA</small><h2>{artistProfile.artist.stage_name}</h2>
-                <p>{[artistProfile.artist.city,artistProfile.artist.country].filter(Boolean).join(' · ')}</p>
+            <div className="artistProfileHeader" style={{minHeight:260,alignItems:'end',padding:24,background:`linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.25)),url('${mediaUrl(artistProfile.artist.photo_url,img.face)}') center 35%/cover`,borderRadius:18}}>
+              <img src={mediaUrl(artistProfile.artist.photo_url,img.face)} alt={artistProfile.artist.stage_name||'Artista'} style={{display:'none'}}/>
+              <div style={{color:'#fff',width:'100%'}}><small>PERFIL DO ARTISTA</small><h1 style={{fontSize:48,margin:'8px 0'}}>{artistProfile.artist.stage_name}</h1>
+                <p>{Number(artistProfile.artist.followers||0).toLocaleString('pt-PT')} seguidores · {[artistProfile.artist.city,artistProfile.artist.country].filter(Boolean).join(' · ')}</p>
                 {artistProfile.artist.bio&&<p>{artistProfile.artist.bio}</p>}
+                <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:14}}>
+                  <button className="primary" onClick={()=>{const first=artistProfile.tracks?.[0];if(first)play(first)}}>▶ Reproduzir</button>
+                  <button className="outline" onClick={toggleArtistFollow}>{artistProfile.following?'✓ A seguir':'＋ Seguir'}</button>
+                  <button className="outline" onClick={shareArtist}>↗ Partilhar</button>
+                </div>
               </div>
             </div>
-            <h3>Músicas</h3>
+            <h3>Populares</h3>
             {artistProfile.tracks?.length?<div className="cards">{artistProfile.tracks.map((t:Track)=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.genre}</small></button>)}</div>:<p>Este artista ainda não tem músicas publicadas.</p>}
             <h3>Álbuns e EPs</h3>
             {artistProfile.releases?.length?<div className="cards">{artistProfile.releases.map((r:any)=><div className="card" key={r.id}><div className="cardImg"><img src={r.coverUrl||img.cover} alt=""/></div><strong>{r.title}</strong><small>{r.type}</small></div>)}</div>:<p>Não existem álbuns ou EPs publicados.</p>}
