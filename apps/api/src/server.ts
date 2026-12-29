@@ -473,6 +473,7 @@ app.get('/api/artists/:id', async (req,res) => {
       case when tf.storage_key is not null then '/media/'||tf.storage_key else null end "audioUrl"
     from tracks t
     left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY'
+    left join artists linked_artist on linked_artist.id=ta.artist_id
     left join genres g on g.id=t.genre_id
     left join releases r on r.id=t.primary_release_id
     left join lateral (select count(*)::int play_count from stream_events se where se.track_id=t.id and se.is_valid=true) se on true
@@ -482,9 +483,13 @@ app.get('/api/artists/:id', async (req,res) => {
       order by created_at desc limit 1
     ) tf on true
     where t.status='PUBLISHED' and r.status='PUBLISHED'
-      and (r.primary_artist_id=$1 or ta.artist_id=$1)
+      and (
+        r.primary_artist_id=$1
+        or ta.artist_id=$1
+        or lower(trim(coalesce(linked_artist.stage_name,'')))=lower(trim(coalesce($2,'')))
+      )
     order by coalesce(se.play_count,0) desc,t.title
-  `,[req.params.id])).rows;
+  `,[req.params.id,artist.stage_name])).rows;
   const followers=(await pool.query('select count(*)::int as total from artist_follows where artist_id=$1',[req.params.id])).rows[0]?.total||0;
   res.json({artist:{...artist,followers},releases,tracks});
 });
