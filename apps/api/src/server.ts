@@ -101,7 +101,7 @@ async function ensureDatabaseSchema() {
       .trim();
     await pool.query(schema);
 
-    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql']) {
+    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql','044_artist_blocks_reports.sql']) {
       const migrationPath = path.join(migrationsDir, file);
       if (!fs.existsSync(migrationPath)) throw new Error(`Migração não encontrada: ${migrationPath}`);
       await pool.query(fs.readFileSync(migrationPath, 'utf8'));
@@ -398,6 +398,50 @@ app.get('/api/auth/me', auth, async (req:AuthedRequest,res) => {
   if (!q.rows[0]) return res.status(404).json({error:'Utilizador não encontrado'});
   const artist = (await pool.query(`select id,stage_name,legal_name,bio,country,city,photo_url,verification_status from artists where user_id=$1`, [req.user!.id])).rows[0] || null;
   res.json({user:q.rows[0],artist});
+});
+
+// ===== V10.4.40: bloqueios e denúncias de artistas =====
+app.get('/api/me/blocked-artists', auth, async (req:AuthedRequest,res)=>{
+  const q=await pool.query(`select b.artist_id as id,a.stage_name, b.created_at from artist_blocks b join artists a on a.id=b.artist_id where b.user_id=$1 order by b.created_at desc`,[req.user!.id]);
+  res.json({blockedArtists:q.rows});
+});
+app.post('/api/artists/:id/block', auth, async (req:AuthedRequest,res)=>{
+  const artist=(await pool.query('select id from artists where id=$1',[req.params.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Artista não encontrado.'});
+  if((await pool.query('select user_id from artists where id=$1',[req.params.id])).rows[0]?.user_id===req.user!.id) return res.status(400).json({error:'Não podes bloquear o teu próprio perfil.'});
+  await pool.query('insert into artist_blocks(user_id,artist_id) values($1,$2) on conflict(user_id,artist_id) do nothing',[req.user!.id,req.params.id]);
+  await audit(req.user!.id,'ARTIST_BLOCKED','ARTIST',req.params.id,{});
+  res.json({ok:true,blocked:true,artistId:req.params.id});
+});
+app.delete('/api/artists/:id/block', auth, async (req:AuthedRequest,res)=>{
+  await pool.query('delete from artist_blocks where user_id=$1 and artist_id=$2',[req.user!.id,req.params.id]);
+  await audit(req.user!.id,'ARTIST_UNBLOCKED','ARTIST',req.params.id,{});
+  res.json({ok:true,blocked:false,artistId:req.params.id});
+});
+app.post('/api/artists/:id/report', auth, async (req:AuthedRequest,res)=>{
+  const artist=(await pool.query('select id from artists where id=$1',[req.params.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Artista não encontrado.'});
+  const reason=String(req.body?.reason||'').trim().slice(0,120);
+  const description=String(req.body?.description||'').trim().slice(0,2000);
+  const allowed=['Conteúdo impróprio','Impersonação ou perfil falso','Violação de direitos','Assédio ou discurso de ódio','Outro'];
+  if(!allowed.includes(reason))return res.status(400).json({error:'Seleciona um motivo válido para a denúncia.'});
+  const q=await pool.query(`insert into artist_reports(reporter_user_id,artist_id,reason,description) values($1,$2,$3,$4) returning id,status,created_at`,[req.user!.id,req.params.id,reason,description||null]);
+  await audit(req.user!.id,'ARTIST_REPORTED','ARTIST_REPORT',q.rows[0].id,{artistId:req.params.id,reason});
+  res.status(201).json({report:q.rows[0],message:'Denúncia enviada à equipa de moderação.'});
+});
+app.get('/api/admin/artist-reports', auth, requireAdminPermission('MODERATION'), async (_req,res)=>{
+  const q=await pool.query(`select ar.id,ar.reason,ar.description,ar.status,ar.created_at,ar.decision_reason,ar.reviewed_at,a.id artist_id,a.stage_name artist_name,u.id reporter_id,coalesce(u.email,'Conta removida') reporter_email from artist_reports ar join artists a on a.id=ar.artist_id left join users u on u.id=ar.reporter_user_id order by case ar.status when 'PENDING' then 0 when 'IN_REVIEW' then 1 else 2 end,ar.created_at desc`);
+  res.json({reports:q.rows});
+});
+app.post('/api/admin/artist-reports/:id/decision', auth, requireAdminPermission('MODERATION'), async (req:AuthedRequest,res)=>{
+  const status=String(req.body?.status||'');
+  const reason=String(req.body?.reason||'').trim().slice(0,2000);
+  if(!['IN_REVIEW','RESOLVED','DISMISSED','ACTION_TAKEN'].includes(status))return res.status(400).json({error:'Estado de moderação inválido.'});
+  if(!reason)return res.status(400).json({error:'Indica o motivo/nota da decisão.'});
+  const q=await pool.query(`update artist_reports set status=$1,decision_reason=$2,reviewed_by=$3,reviewed_at=now(),updated_at=now() where id=$4 returning id,status,decision_reason,reviewed_at`,[status,reason,req.user!.id,req.params.id]);
+  if(!q.rowCount)return res.status(404).json({error:'Denúncia não encontrada.'});
+  await audit(req.user!.id,'ARTIST_REPORT_DECISION','ARTIST_REPORT',req.params.id,{status,reason});
+  res.json({report:q.rows[0]});
 });
 
 app.get('/api/genres', async (_req,res) => res.json({genres:(await pool.query('select id,name from genres order by name')).rows}));
