@@ -465,15 +465,17 @@ app.get('/api/artists', async (_req, res) => {
 app.get('/api/artists/:id', async (req,res) => {
   const artist = (await pool.query(`select id,stage_name,legal_name,bio,country,city,photo_url,verification_status from artists where id=$1`, [req.params.id])).rows[0];
   if (!artist) return res.status(404).json({error:'Artista não encontrado'});
-  const releases=(await pool.query(`select id,title,type,cover_url,release_date,status from releases where primary_artist_id=$1 and status='PUBLISHED' order by created_at desc`,[req.params.id])).rows;
+  const releases=(await pool.query(`select id,title,type,cover_url,release_date,status from releases where primary_artist_id=$1 and status='PUBLISHED' order by release_date desc nulls last,created_at desc`,[req.params.id])).rows;
   const tracks=(await pool.query(`
-    select distinct t.id,t.title,coalesce(g.name,'Música') genre,
+    select distinct t.id,t.title,coalesce(g.name,'Música') genre,t.duration_ms "durationMs",
+      coalesce(se.play_count,0)::int "playCount",
       r.cover_url "coverUrl",
       case when tf.storage_key is not null then '/media/'||tf.storage_key else null end "audioUrl"
     from tracks t
     left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY'
     left join genres g on g.id=t.genre_id
     left join releases r on r.id=t.primary_release_id
+    left join lateral (select count(*)::int play_count from stream_events se where se.track_id=t.id and se.is_valid=true) se on true
     left join lateral (
       select storage_key from track_files
       where track_id=t.id and file_type='AUDIO' and status='UPLOADED'
@@ -481,7 +483,7 @@ app.get('/api/artists/:id', async (req,res) => {
     ) tf on true
     where t.status='PUBLISHED' and r.status='PUBLISHED'
       and (r.primary_artist_id=$1 or ta.artist_id=$1)
-    order by t.title
+    order by coalesce(se.play_count,0) desc,t.title
   `,[req.params.id])).rows;
   const followers=(await pool.query('select count(*)::int as total from artist_follows where artist_id=$1',[req.params.id])).rows[0]?.total||0;
   res.json({artist:{...artist,followers},releases,tracks});
