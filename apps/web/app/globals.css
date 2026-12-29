@@ -44,177 +44,61 @@
 .listenerPage{margin:28px 30px 45px;min-height:55vh}.listenerPageHead{border:1px solid #20282c;background:#0e1417;border-radius:16px;padding:28px;margin-bottom:24px}.listenerPageHead small{color:#1deca1;letter-spacing:2px;font-weight:700}.listenerPageHead h1{font-size:36px;margin:8px 0}.listenerPageHead p,.libraryView p,.emptyPanel p,.premiumView p{color:#9aa7a9}.libraryView,.emptyPanel,.premiumView{border:1px solid #20282c;background:#0e1417;border-radius:16px;padding:25px;margin-bottom:30px}.premiumView h2{font-size:30px}.premiumPlans{margin-top:20px}.notificationPanel{position:fixed;right:25px;top:75px;width:min(390px,calc(100vw - 30px));z-index:30;border:1px solid #2b383c;border-radius:14px;background:#0c1215;box-shadow:0 20px 60px rgba(0,0,0,.5);padding:24px}.notificationPanel .modalClose{position:absolute;right:10px;top:8px}.notificationPanel h3{margin-top:0;color:#18eaa0}.siteFooter{margin:55px 30px 0;border-top:1px solid #283034;padding:38px 0 20px;display:grid;grid-template-columns:repeat(4,1fr);gap:35px;position:relative}.siteFooter h3{font-size:15px;margin:0 0 13px;color:#fff}.siteFooter button{display:block;background:transparent;border:0;color:#929ea0;padding:5px 0;cursor:pointer;text-align:left;font-size:13px}.siteFooter button:hover{color:#18eaa0}.footerBottom{grid-column:1/-1;border-top:1px solid #20282c;margin-top:15px;padding-top:18px;color:#667275;font-size:12px}.bell{cursor:pointer}.clickable{cursor:pointer}
 @media(max-width:720px){.listenerPage{margin:18px 15px 35px}.siteFooter{margin:40px 15px 0;grid-template-columns:repeat(2,1fr);gap:25px}.footerBottom{grid-column:1/-1}}
 
-/* ===== BaBuLo Play - Pesquisa estilo Spotify ===== */
 
-.search {
-  position: relative;
+/* BaBuLo Play — Pesquisa global corrigida */
+
+.topbar {
+  position: sticky;
+  z-index: 30;
 }
+
 .searchResults {
-  position: fixed;
-  top: 166px;
-  left: 265px;
-  right: 30px;
-  bottom: 90px;
-  z-index: 20;
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 30px;
+  right: auto;
+  width: min(620px, calc(100vw - 325px));
+  max-width: 620px;
+  max-height: min(65vh, 520px);
   overflow-y: auto;
-  background: #07090b;
-  padding: 28px;
-  border: 1px solid #20282c;
-  border-radius: 14px;
-  box-shadow: 0 15px 40px rgba(0,0,0,.5);
-}
-
-@media (max-width: 720px) {
-  .searchResults {
-    top: 135px;
-    left: 15px;
-    right: 15px;
-    bottom: 80px;
-  }
-}
-
-.searchCategory {
-  margin-bottom: 28px;
-}
-
-.searchResult {
-  width: 100%;
-  text-align: left;
-  cursor: pointer;
-}
-
-.searchResult:hover {
-  background: #282828;
-}
-
-.searchCategory {
-  margin-bottom: 20px;
-}
-
-.searchCategory h4 {
-  color: #1ed99b;
-  font-size: 12px;
-  letter-spacing: 1px;
-  margin-bottom: 10px;
-}
-
-.searchResult {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  width: 100%;
-  padding: 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: white;
-  text-align: left;
-  cursor: pointer;
-}
-
-.searchResult:hover {
-  background: #303030;
-}
-
-.searchResult img {
-  width: 48px;
-  height: 48px;
-  object-fit: cover;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
-.searchResult span {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.searchResult strong {
-  font-size: 14px;
-}
-
-.searchResult small {
-  color: #aaa;
-  font-size: 12px;
-}
-
-@media (max-width: 600px) {
-  .searchResults {
-    max-height: 70vh;
-  }
-}
-
-
-/* BaBuLo Play - Pesquisa profissional estilo Spotify */
-.searchResults {
-  position: fixed;
-  top: 75px;
-  left: 265px;
-  width: min(760px, calc(100vw - 295px));
-  max-width: 760px;
-  max-height: calc(100vh - 190px);
-  overflow-y: auto;
-  padding: 20px;
+  padding: 16px;
   background: #101312;
   border: 1px solid #282b28;
-  border-radius: 16px;
-  box-shadow: 0 15px 45px rgba(0,0,0,0.65);
-  z-index: 10000;
+  border-radius: 14px;
+  box-shadow: 0 15px 45px rgba(0,0,0,.65);
+  z-index: 10001;
   box-sizing: border-box;
 }
 
 .searchCategory {
-  margin-bottom: 18px;
-}
-
-.searchCategory h4 {
-  color: #1ed760;
-  margin-bottom: 10px;
-}
-
-/* BaBuLo Play - Pesquisa estilo Spotify */
-
-.searchResults {
-  position: fixed;
-  top: 166px;
-  left: 265px;
-  right: 30px;
-  width: auto;
-  max-height: 70vh;
-  display: block;
-  overflow-y: auto;
-  padding: 20px;
-  background: #121212;
-  border: 1px solid #282828;
-  border-radius: 16px;
-  box-shadow: 0 15px 45px rgba(0,0,0,.65);
-  z-index: 10000;
-}
-
-.searchCategory {
   display: block;
   width: 100%;
-  margin-bottom: 24px;
+  margin: 0 0 18px;
+}
+
+.searchCategory:last-child {
+  margin-bottom: 0;
 }
 
 .searchCategory h4 {
   color: #1ed760;
-  margin-bottom: 12px;
+  font-size: 12px;
+  letter-spacing: 1px;
+  margin: 0 0 10px;
 }
 
 .searchResult {
   display: flex;
   align-items: center;
   width: 100%;
-  padding: 12px;
   gap: 14px;
-  background: transparent;
+  padding: 10px;
   border: 0;
   border-radius: 10px;
+  background: transparent;
   color: white;
-  cursor: pointer;
   text-align: left;
+  cursor: pointer;
 }
 
 .searchResult:hover {
@@ -224,6 +108,7 @@
 .searchResult img {
   width: 52px;
   height: 52px;
+  flex: 0 0 52px;
   object-fit: cover;
   border-radius: 8px;
 }
@@ -232,11 +117,12 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
+  min-width: 0;
 }
 
 .searchResult strong {
-  font-size: 14px;
   color: white;
+  font-size: 14px;
 }
 
 .searchResult small {
@@ -246,9 +132,11 @@
 
 @media (max-width: 720px) {
   .searchResults {
+    top: 100%;
     left: 15px;
     right: 15px;
-    top: 135px;
     width: auto;
+    max-width: none;
+    max-height: 60vh;
   }
 }
