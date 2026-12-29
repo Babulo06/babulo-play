@@ -516,13 +516,14 @@ function formatTime(value:number){
           {artistProfile.artist&&<>
             <div className="artistProfileHeader" style={{minHeight:300,display:'flex',alignItems:'flex-end',padding:'28px 30px',background:`linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.16)),linear-gradient(0deg,rgba(0,0,0,.72),transparent 70%),url('${mediaUrl(artistProfile.artist.photo_url,img.face)}') center 35%/cover`,borderRadius:18,position:'relative'}}>
               <div style={{color:'#fff',width:'100%',textAlign:'left'}}>
-                <h1 style={{fontSize:52,lineHeight:1.05,margin:'0 0 10px',fontWeight:800}}>{artistProfile.artist.stage_name}</h1>
-                <p style={{margin:'0 0 16px',fontWeight:600}}>{Number(artistProfile.artist.followers||0).toLocaleString('pt-PT')} seguidores</p>
-                <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap'}}>
-                  <button className="primary" onClick={()=>{const first=artistProfile.tracks?.[0];if(first)play(first)}}>▶ Reproduzir</button>
-                  <button className="outline" onClick={toggleArtistFollow}>{artistProfile.following?'✓ A seguir':'＋ Seguir'}</button>
+                <h1 style={{fontSize:40,lineHeight:1.08,margin:'0 0 7px',fontWeight:800}}>{artistProfile.artist.stage_name}</h1>
+                <p style={{margin:'0 0 12px',fontWeight:600,fontSize:14}}>{Number(artistProfile.artist.followers||0).toLocaleString('pt-PT')} seguidores</p>
+                <div style={{display:'flex',alignItems:'center',gap:9,flexWrap:'wrap'}}>
+                  <button className="primary" style={{padding:'9px 16px',fontSize:14,minHeight:38}} onClick={()=>{const first=artistProfile.tracks?.[0];if(first)play(first)}}>▶ Reproduzir</button>
+                  <button className="outline" style={{padding:'8px 14px',fontSize:14,minHeight:38}} onClick={toggleArtistFollow}>{artistProfile.following?'✓ A seguir':'＋ Seguir'}</button>
+                  <button className="outline" style={{padding:'8px 14px',fontSize:14,minHeight:38}} onClick={shareArtist}>↗ Partilhar</button>
                   <div style={{position:'relative'}}>
-                    <button className="outline" aria-label="Mais opções do artista" aria-expanded={artistMenuOpen} onClick={()=>setArtistMenuOpen(v=>!v)} style={{fontSize:22,minWidth:44}}>⋯</button>
+                    <button className="outline" aria-label="Mais opções do artista" aria-expanded={artistMenuOpen} onClick={()=>setArtistMenuOpen(v=>!v)} style={{fontSize:19,minWidth:38,minHeight:38,padding:'6px 10px'}}>⋯</button>
                     {artistMenuOpen&&<div role="menu" style={{position:'absolute',zIndex:30,top:'calc(100% + 8px)',left:0,minWidth:230,padding:7,background:'#202020',border:'1px solid #444',borderRadius:10,boxShadow:'0 12px 32px #0009'}}>
                       <button role="menuitem" className="outline" style={{display:'block',width:'100%',textAlign:'left',margin:2}} onClick={()=>{setArtistMenuOpen(false);toggleArtistFollow()}}>{artistProfile.following?'Deixar de seguir':'Seguir'}</button>
                       <button role="menuitem" className="outline" style={{display:'block',width:'100%',textAlign:'left',margin:2}} onClick={blockCurrentArtist}>Bloquear este artista</button>
@@ -534,7 +535,7 @@ function formatTime(value:number){
                 {artistProfile.artist.bio&&<p style={{marginTop:14,maxWidth:760}}>{artistProfile.artist.bio}</p>}
               </div>
             </div>
-            {artistProfile.tracks?.filter((t:Track)=>normalizeSearch(t.title)!=='minhaprimeiramusica').length?<div className="cards">{artistProfile.tracks.filter((t:Track)=>normalizeSearch(t.title)!=='minhaprimeiramusica').map((t:Track)=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.genre}</small></button>)}</div>:<p>Este artista ainda não tem músicas publicadas.</p>}
+            {artistProfile.tracks?.filter((t:Track)=>normalizeSearch(t.title)!=='minhaprimeiramusica').length>0&&<div className="cards">{artistProfile.tracks.filter((t:Track)=>normalizeSearch(t.title)!=='minhaprimeiramusica').map((t:Track)=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.genre}</small></button>)}</div>}
             {reportArtistOpen&&<div className="modalBackdrop" style={{zIndex:100}}><div className="modal" style={{maxWidth:460}}><h2>Denunciar artista</h2><p>Indica o motivo da denúncia de {artistProfile.artist.stage_name}.</p><select value={reportReason} onChange={e=>setReportReason(e.target.value)} style={{width:'100%',padding:12,marginBottom:16}}><option value="">Escolher motivo</option><option value="Conteúdo impróprio">Conteúdo impróprio</option><option value="Impersonação ou perfil falso">Impersonação ou perfil falso</option><option value="Violação de direitos">Violação de direitos</option><option value="Assédio ou discurso de ódio">Assédio ou discurso de ódio</option><option value="Outro">Outro</option></select><div style={{display:'flex',gap:10}}><button className="primary" disabled={!reportReason} onClick={submitArtistReport}>Enviar denúncia</button><button className="outline" onClick={()=>setReportArtistOpen(false)}>Cancelar</button></div></div></div>}
             <h3>Álbuns e EPs</h3>
             {artistProfile.releases?.length?<div className="cards">{artistProfile.releases.map((r:any)=><div className="card" key={r.id}><div className="cardImg"><img src={r.coverUrl||img.cover} alt=""/></div><strong>{r.title}</strong><small>{r.type}</small></div>)}</div>:<p>Não existem álbuns ou EPs publicados.</p>}
