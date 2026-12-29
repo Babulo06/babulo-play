@@ -303,7 +303,10 @@ function formatTime(value:number){
  if(token&&role==='ADMIN')return <AdminPersonalWorkspace token={token} me={me} onLogout={logout}/>;
  return <main className="app">
   <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>SUA BIBLIOTECA</p><button onClick={()=>setMenu('Músicas Curtidas')}>♡ Músicas Curtidas</button><button onClick={()=>setMenu('Downloads')}>⇩ Downloads</button><button onClick={()=>setMenu('Histórico')}>◷ Histórico</button></div><div className="sidePremium"><img src={img.logo} alt=""/><b>BaBuLo Premium</b><span>Mais música. Menos anúncios.</span><button onClick={()=>setMenu('Premium')}>Conhecer Premium</button></div></aside>
-  <div className="search" role="search">
+  <section className="content">
+<header className="topbar">
+<div className="mobileBrand"><img src={img.logo} alt="BaBuLo Play"/></div>
+<div className="search" role="search">
   <button
     type="button"
     className="searchSubmit"
@@ -348,6 +351,7 @@ function formatTime(value:number){
     </button>
   )}
 </div>
+  {query.trim().length>=2&&(
 <div className="searchResults">
   {searchLoading && <p>A pesquisar...</p>}
   {searchError && <p>{searchError}</p>}
