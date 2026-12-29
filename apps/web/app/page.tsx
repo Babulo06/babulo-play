@@ -480,7 +480,7 @@ function formatTime(value:number){
    {dashboard&&token&&<section className="dashboard"><div><small>ÁREA AUTENTICADA</small><h2>{isArtist?'Painel do Artista':'Minha conta'}</h2><p>{isArtist?'Prepara, valida e envia os teus lançamentos para a equipa BaBuLo.':'A tua conta de ouvinte está ligada ao backend.'}</p>{isArtist&&<><button className="primary" onClick={()=>{setEditingReleaseId(null);setReleaseOpen(true);setReleaseMsg('')}}>＋ Novo lançamento</button></>}</div>{isArtist&&<><div className="releaseList"><h3>📝 Rascunhos e pendentes</h3>{draftReleases.length?<div>{draftReleases.map(r=><div className="releaseRow draftRow" key={r.id} onClick={()=>{setEditingReleaseId(r.id);setReleaseOpen(true);setReleaseMsg('')}} style={{cursor:'pointer'}}><span><b>{r.title||'Sem título'}</b><small>{r.type} · {r.status||'DRAFT'}</small><em>Clicar para continuar →</em></span><button type="button" className="outline danger smallDanger" onClick={async(e)=>{e.stopPropagation();if(!confirm(`Eliminar o lançamento “${r.title||'Sem título'}” e todas as suas faixas?`))return;try{const rr=await fetch(API+`/api/releases/${r.id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});const dd=await rr.json();if(!rr.ok)throw Error(dd.error||'Não foi possível eliminar o lançamento');setReleases(v=>v.filter(x=>x.id!==r.id));setReleaseMsg('');}catch(e:any){setReleaseMsg(e.message)}}}>🗑️ Eliminar álbum</button></div>)}</div>:<p>Nenhum lançamento pendente.</p>}</div><div className="releaseList"><h3>Os meus lançamentos</h3>{releases.length?<div>{releases.map(r=><div className="releaseRow" key={r.id}><span>{r.title}</span><small>{r.type} · {r.status||'DRAFT'}</small></div>)}</div>:<p>Nenhum lançamento criado ainda.</p>}</div></>}<button className="outline" onClick={logout}>Sair</button></section>}
    {notificationsOpen&&<div className="notificationPanel"><button className="modalClose" onClick={()=>setNotificationsOpen(false)}>✕</button><h3>Notificações</h3><p>Bem-vindo à BaBuLo Play. Aqui aparecerão novidades, lançamentos e avisos da tua conta.</p></div>}
    {menu!=='Início'&&<section className="listenerPage">
-    <div className="listenerPageHead"><small>BA BULO PLAY</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>
+    {menu!=='Artistas'&&<div className="listenerPageHead"><small>BA BULO PLAY</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>}
     {menu==='Explorar'&&<><div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist} · {t.genre}</small></button>)}</div><section className="platformBanner"><img src={img.main} alt="BaBuLo Play"/><div><small>DESCOBRE</small><h2>Encontra a próxima música que vais amar.</h2><p>Pesquisa por artista, música, álbum ou género.</p></div></section></>}
     {menu==='Biblioteca'&&<div className="libraryView"><h2>Minha biblioteca</h2><p>{likedIds.length?`Tens ${likedIds.length} música(s) guardada(s).`:'Ainda não tens músicas guardadas.'}</p><div className="cards">{tracks.filter(t=>likedIds.includes(t.id)).map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div></div>}
     {menu==='Músicas Curtidas'&&<div className="libraryView"><h2>♡ Músicas Curtidas</h2><p>As músicas que guardaste ficam aqui.</p><div className="cards">{tracks.filter(t=>likedIds.includes(t.id)).map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div></div>}
@@ -489,13 +489,12 @@ function formatTime(value:number){
     {menu==='Artistas'&&(
       artistProfile?(
         <div className="artistProfileView">
-          <button className="outline" onClick={()=>setArtistProfile(null)}>← Voltar à lista de artistas</button>
           {artistProfileLoading&&<p>A carregar perfil do artista...</p>}
           {artistProfileError&&<p>{artistProfileError}</p>}
           {artistProfile.artist&&<>
             <div className="artistProfileHeader" style={{minHeight:260,alignItems:'end',padding:24,background:`linear-gradient(90deg,rgba(0,0,0,.92),rgba(0,0,0,.25)),url('${mediaUrl(artistProfile.artist.photo_url,img.face)}') center 35%/cover`,borderRadius:18}}>
               <img src={mediaUrl(artistProfile.artist.photo_url,img.face)} alt={artistProfile.artist.stage_name||'Artista'} style={{display:'none'}}/>
-              <div style={{color:'#fff',width:'100%'}}><small>PERFIL DO ARTISTA</small><h1 style={{fontSize:48,margin:'8px 0'}}>{artistProfile.artist.stage_name}</h1>
+              <div style={{color:'#fff',width:'100%'}}><h1 style={{fontSize:48,margin:'8px 0'}}>{artistProfile.artist.stage_name}</h1>
                 <p>{Number(artistProfile.artist.followers||0).toLocaleString('pt-PT')} seguidores · {[artistProfile.artist.city,artistProfile.artist.country].filter(Boolean).join(' · ')}</p>
                 {artistProfile.artist.bio&&<p>{artistProfile.artist.bio}</p>}
                 <div style={{display:'flex',gap:10,flexWrap:'wrap',marginTop:14}}>
@@ -505,7 +504,6 @@ function formatTime(value:number){
                 </div>
               </div>
             </div>
-            <h3>Populares</h3>
             {artistProfile.tracks?.length?<div className="cards">{artistProfile.tracks.map((t:Track)=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.genre}</small></button>)}</div>:<p>Este artista ainda não tem músicas publicadas.</p>}
             <h3>Álbuns e EPs</h3>
             {artistProfile.releases?.length?<div className="cards">{artistProfile.releases.map((r:any)=><div className="card" key={r.id}><div className="cardImg"><img src={r.coverUrl||img.cover} alt=""/></div><strong>{r.title}</strong><small>{r.type}</small></div>)}</div>:<p>Não existem álbuns ou EPs publicados.</p>}
