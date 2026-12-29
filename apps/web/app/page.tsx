@@ -307,6 +307,7 @@ function formatTime(value:number){
  const role=me?.user?.role||me?.role||'';
  const isArtist=role==='ARTIST';
  const isAdmin=role==='ADMIN'||role==='OWNER';
+ useEffect(()=>{const id=new URLSearchParams(window.location.search).get('artist');if(id)openArtistProfile(id);},[]);
  if(!sessionReady)return <main className="app"><section className="content"><div className="authModal" style={{margin:'12vh auto',maxWidth:520,textAlign:'center'}}><img src={img.logo} alt="BaBuLo Play" style={{width:140}}/><h2>A restaurar a tua sessão…</h2><p>Não é necessário fazer login novamente.</p></div></section></main>;
  if(token&&isArtist)return <ArtistWorkspace token={token} me={me} onLogout={logout}/>;
  if(token&&role==='OWNER')return <OwnerWorkspace token={token} me={me} onLogout={logout}/>;
@@ -327,7 +328,6 @@ function formatTime(value:number){
   const data={title:artistProfile.artist.stage_name||'Artista BaBuLo',text:`Segue ${artistProfile.artist.stage_name||'este artista'} na BaBuLo Play`,url};
   try{if(navigator.share)await navigator.share(data);else{await navigator.clipboard.writeText(url);alert('Link do artista copiado.');}}catch(e:any){if(e?.name!=='AbortError')setArtistProfileError('Não foi possível partilhar o perfil.');}
  }
- useEffect(()=>{const id=new URLSearchParams(window.location.search).get('artist');if(id)openArtistProfile(id);},[]);
  async function openArtistProfile(artistId:string){
   setArtistProfileLoading(true);
   setArtistProfileError('');
