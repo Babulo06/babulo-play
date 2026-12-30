@@ -101,7 +101,7 @@ async function ensureDatabaseSchema() {
       .trim();
     await pool.query(schema);
 
-    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql','044_artist_blocks_reports.sql', '045_artist_social_links.sql','046_artist_gallery_images.sql','047_artist_playlists.sql']) {
+    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql','044_artist_blocks_reports.sql', '045_artist_social_links.sql','046_artist_gallery_images.sql','047_artist_playlists.sql','048_signup_profile_consents.sql']) {
       const migrationPath = path.join(migrationsDir, file);
       if (!fs.existsSync(migrationPath)) throw new Error(`Migração não encontrada: ${migrationPath}`);
       await pool.query(fs.readFileSync(migrationPath, 'utf8'));
@@ -313,17 +313,29 @@ function makePaymentReference(){ return `BBP-${Date.now()}-${crypto.randomBytes(
 app.get('/api/health', async (_req,res) => { try { await pool.query('select 1'); res.json({ok:true,service:'babulo-api'}); } catch { res.status(503).json({ok:false}); } });
 
 app.post('/api/auth/register', async (req,res) => {
-  const { email, phone, password, role = 'LISTENER', stageName } = req.body || {};
+  const { email, phone, password, role = 'LISTENER', stageName, fullName, birthDate, gender, termsAccepted, marketingEmails = false, dataSharing = false } = req.body || {};
   const normalizedEmail=String(email||'').trim().toLowerCase();
-  if (!normalizedEmail || !normalizedEmail.includes('@')) return res.status(400).json({error:'Informe um email válido'});
-  if (!password || String(password).length < 8) return res.status(400).json({error:'A palavra-passe deve ter pelo menos 8 caracteres'});
+  const normalizedName=String(fullName||'').trim();
+  const normalizedStage=String(stageName||'').trim();
   const safeRole = ['LISTENER','ARTIST'].includes(role) ? role : 'LISTENER';
+  if (!normalizedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) return res.status(400).json({error:'Informe um email válido'});
+  if (!password || String(password).length < 10 || !/[A-Za-zÀ-ÿ]/.test(String(password)) || !/[0-9#?!&@]/.test(String(password))) return res.status(400).json({error:'A palavra-passe deve ter pelo menos 10 caracteres, uma letra e um número ou carácter especial'});
+  if (!normalizedName) return res.status(400).json({error:'Informe o teu nome'});
+  if (!birthDate || !/^\d{4}-\d{2}-\d{2}$/.test(String(birthDate)) || Number.isNaN(Date.parse(birthDate)) || new Date(birthDate) >= new Date()) return res.status(400).json({error:'Informe uma data de nascimento válida'});
+  const age = (Date.now() - new Date(birthDate).getTime()) / 31557600000;
+  if (age < 13) return res.status(400).json({error:'É necessário ter pelo menos 13 anos para criar uma conta'});
+  if (!['MALE','FEMALE','NON_BINARY','UNDISCLOSED'].includes(gender)) return res.status(400).json({error:'Selecione uma opção de género'});
+  if (safeRole === 'ARTIST' && !normalizedStage) return res.status(400).json({error:'Informe o nome artístico'});
+  if (termsAccepted !== true) return res.status(400).json({error:'É necessário aceitar os Termos e Condições'});
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const u = await client.query(`insert into users(email,phone,password_hash,role,email_verified) values($1,$2,$3,$4,false) returning id,email,phone,role,created_at`, [normalizedEmail, phone || null, hashPassword(password), safeRole]);
+    const u = await client.query(`insert into users(email,phone,password_hash,role,email_verified,full_name,birth_date,gender) values($1,$2,$3,$4,false,$5,$6,$7) returning id,email,phone,role,full_name,birth_date,gender,created_at`, [normalizedEmail, phone || null, hashPassword(password), safeRole, normalizedName, birthDate, gender]);
     let artist = null;
-    if (safeRole === 'ARTIST') { if (!stageName) { await client.query('ROLLBACK'); return res.status(400).json({error:'stageName é obrigatório para contas de artista'}); } artist = (await client.query(`insert into artists(user_id,stage_name) values($1,$2) returning id,stage_name`, [u.rows[0].id, stageName])).rows[0]; }
+    if (safeRole === 'ARTIST') artist = (await client.query(`insert into artists(user_id,stage_name,legal_name) values($1,$2,$3) returning id,stage_name`, [u.rows[0].id, normalizedStage, normalizedName])).rows[0];
+    await client.query(`insert into user_consents(user_id,terms_version,marketing_emails,marketing_consent_at,data_sharing,data_sharing_consent_at,source_ip,user_agent)
+      values($1,'2026-12-30', $2, case when $2 then now() else null end, $3, case when $3 then now() else null end, $4, $5)`,
+      [u.rows[0].id, Boolean(marketingEmails), Boolean(dataSharing), req.ip || null, String(req.headers['user-agent']||'').slice(0,500)]);
     const raw=randomToken(); await client.query(`insert into auth_email_tokens(id,user_id,token_hash,type,expires_at) values($1,$2,$3,'VERIFY_EMAIL',now()+interval '24 hours')`,[crypto.randomUUID(),u.rows[0].id,hashToken(raw)]);
     await client.query('COMMIT');
     const link=publicWebUrl('/',raw).replace('?token=','?verify='); await sendEmail(normalizedEmail,'Verifica o teu email — BaBuLo Play',`Bem-vindo à BaBuLo Play. Confirma o teu email neste link (válido por 24 horas): ${link}`);
