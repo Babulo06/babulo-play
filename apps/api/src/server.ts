@@ -101,7 +101,7 @@ async function ensureDatabaseSchema() {
       .trim();
     await pool.query(schema);
 
-    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql','044_artist_blocks_reports.sql', '045_artist_social_links.sql','046_artist_gallery_images.sql']) {
+    for (const file of ['001_preflight_isrc.sql', '002_rights_approval.sql', '003_royalties_ledger.sql', '004_payment_engine.sql', '005_distribution_engine.sql', '006_track_metadata.sql', '007_track_order.sql', '008_release_payment.sql', '009_v103_media_distribution.sql', '010_wallet_release_payments.sql', '011_artist_idle_sessions.sql', '012_artist_auth_sessions.sql', '013_v104_analytics.sql', '014_owner_bootstrap.sql', '015_admin_user_management.sql', '016_admin_permissions.sql', '017_secure_auth.sql', '018_admin_profile.sql', '019_financial_approvals.sql', '020_owner_finance_control.sql', '021_owner_advertising.sql', '022_admin_profile_extended.sql', '023_admin_module_permissions.sql', '024_rights_splits_payouts.sql', '025_rights_matching_scan.sql', '026_existing_artist_email_verification.sql', '027_admin_payroll_attendance.sql', '028_admin_attendance_workflow.sql', '029_admin_attendance_notifications.sql', '030_admin_advertising_workflow.sql', '031_account_management_approvals.sql', '032_admin_internal_email_verification.sql', '033_artist_mapping_distribution.sql', '034_distribution_engine_jobs.sql', '035_ddex_delivery.sql', '036_distribution_partner_connectors.sql','037_artist_profile_sync.sql','038_artist_platform_profile_visual_identity.sql','039_babulo_play_distribution_destination.sql','040_ddex_inbound_gateway.sql','041_ddex_inbound_assets_publication.sql','042_ddex_owner_review_persistence.sql','043_artist_follows.sql','044_artist_blocks_reports.sql', '045_artist_social_links.sql','046_artist_gallery_images.sql','047_artist_playlists.sql']) {
       const migrationPath = path.join(migrationsDir, file);
       if (!fs.existsSync(migrationPath)) throw new Error(`Migração não encontrada: ${migrationPath}`);
       await pool.query(fs.readFileSync(migrationPath, 'utf8'));
@@ -462,6 +462,37 @@ app.get('/api/artists', async (_req, res) => {
   }
 });
 
+
+app.get('/api/artists/me/playlist-tracks', auth, artistOnly, async (req:AuthedRequest,res)=>{
+  const artist=(await pool.query('select id,stage_name from artists where user_id=$1 limit 1',[req.user!.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Perfil de artista não encontrado.'});
+  const tracks=(await pool.query(`select distinct t.id,t.title from tracks t join releases r on r.id=t.primary_release_id left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY' where t.status='PUBLISHED' and r.status='PUBLISHED' and (r.primary_artist_id=$1 or ta.artist_id=$1) order by t.title`,[artist.id])).rows;
+  res.json({tracks});
+});
+app.get('/api/artists/me/playlists', auth, artistOnly, async (req:AuthedRequest,res)=>{
+  const artist=(await pool.query('select id from artists where user_id=$1 limit 1',[req.user!.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Perfil de artista não encontrado.'});
+  const playlists=(await pool.query(`select p.id,p.title,p.description,p.cover_url,p.created_at,count(pt.track_id)::int track_count from artist_playlists p left join artist_playlist_tracks pt on pt.playlist_id=p.id where p.artist_id=$1 group by p.id order by p.created_at desc`,[artist.id])).rows;
+  res.json({playlists});
+});
+app.post('/api/artists/me/playlists', auth, artistOnly, async (req:AuthedRequest,res)=>{
+  const artist=(await pool.query('select id from artists where user_id=$1 limit 1',[req.user!.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Perfil de artista não encontrado.'});
+  const title=String(req.body?.title||'').trim().slice(0,120),description=String(req.body?.description||'').trim().slice(0,1000),cover=String(req.body?.cover_url||'').trim().slice(0,2000);
+  const ids=Array.isArray(req.body?.track_ids)?[...new Set(req.body.track_ids.map((x:any)=>String(x)))].slice(0,100):[];
+  if(!title)return res.status(400).json({error:'O nome da playlist é obrigatório.'});
+  if(!ids.length)return res.status(400).json({error:'Seleciona pelo menos uma música.'});
+  const allowed=await pool.query(`select distinct t.id from tracks t join releases r on r.id=t.primary_release_id left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY' where t.id=any($2::uuid[]) and t.status='PUBLISHED' and r.status='PUBLISHED' and (r.primary_artist_id=$1 or ta.artist_id=$1)`,[artist.id,ids]);
+  if(allowed.rows.length!==ids.length)return res.status(400).json({error:'Uma ou mais músicas não pertencem ao teu catálogo publicado.'});
+  const client=await pool.connect();
+  try{await client.query('begin');const p=(await client.query('insert into artist_playlists(artist_id,title,description,cover_url) values($1,$2,$3,$4) returning *',[artist.id,title,description||null,cover||null])).rows[0];for(let i=0;i<ids.length;i++)await client.query('insert into artist_playlist_tracks(playlist_id,track_id,position) values($1,$2,$3)',[p.id,ids[i],i]);await client.query('commit');res.status(201).json({playlist:p,message:'Playlist criada.'})}catch(e){await client.query('rollback');throw e}finally{client.release()}
+});
+app.delete('/api/artists/me/playlists/:id', auth, artistOnly, async (req:AuthedRequest,res)=>{
+  const q=await pool.query(`delete from artist_playlists p using artists a where p.artist_id=a.id and a.user_id=$1 and p.id=$2 returning p.id`,[req.user!.id,req.params.id]);
+  if(!q.rowCount)return res.status(404).json({error:'Playlist não encontrada.'});
+  res.json({ok:true});
+});
+
 app.get('/api/artists/:id', async (req,res) => {
   const artist = (await pool.query(`select id,stage_name,legal_name,bio,country,city,photo_url,gallery_images,verification_status,facebook_url,tiktok_url,twitter_url,youtube_url,instagram_url from artists where id=$1`, [req.params.id])).rows[0];
   if (!artist) return res.status(404).json({error:'Artista não encontrado'});
@@ -492,7 +523,9 @@ app.get('/api/artists/:id', async (req,res) => {
   `,[req.params.id,artist.stage_name])).rows;
   const followers=(await pool.query('select count(*)::int as total from artist_follows where artist_id=$1',[req.params.id])).rows[0]?.total||0;
   const monthlyListeners=(await pool.query(`select count(distinct coalesce(se.user_id::text,se.listener_key))::int total from stream_events se join tracks t on t.id=se.track_id left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY' where se.is_valid=true and se.occurred_at>=now()-interval '30 days' and (t.primary_release_id in (select id from releases where primary_artist_id=$1) or ta.artist_id=$1)`,[req.params.id])).rows[0]?.total||0;
-  res.json({artist:{...artist,followers,monthly_listeners:monthlyListeners},releases,tracks});
+  const playlists=(await pool.query(`select p.id,p.title,p.description,p.cover_url,count(pt.track_id)::int track_count from artist_playlists p left join artist_playlist_tracks pt on pt.playlist_id=p.id where p.artist_id=$1 group by p.id order by p.created_at desc`,[req.params.id])).rows;
+  for(const playlist of playlists){playlist.tracks=(await pool.query(`select t.id,t.title,r.cover_url,case when tf.storage_key is not null then '/media/'||tf.storage_key else null end audio_url from artist_playlist_tracks pt join tracks t on t.id=pt.track_id join releases r on r.id=t.primary_release_id left join lateral(select storage_key from track_files where track_id=t.id and file_type='AUDIO' and status='UPLOADED' order by created_at desc limit 1) tf on true where pt.playlist_id=$1 and t.status='PUBLISHED' and r.status='PUBLISHED' order by pt.position`,[playlist.id])).rows}
+  res.json({artist:{...artist,followers,monthly_listeners:monthlyListeners},releases,tracks,playlists});
 });
 
 app.post('/api/artists/:id/follow', auth, async (req:AuthedRequest,res) => {
