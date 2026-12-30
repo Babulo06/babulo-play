@@ -1,0 +1,1 @@
+ALTER TABLE artists ADD COLUMN IF NOT EXISTS gallery_images JSONB NOT NULL DEFAULT '[]'::jsonb;
