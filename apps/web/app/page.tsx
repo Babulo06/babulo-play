@@ -727,6 +727,12 @@ function formatTime(value:number){
    <button className="primary full authSubmitButton" disabled={authBusy}>{authButtonState==='loading'?<><span className="buttonDots" aria-label="A processar"><i/><i/><i/></span> A processar</>:authButtonState==='success'?'✓ Feito':authButtonState==='error'?'✕ Erro':authMode==='login'?'Entrar':authMode==='register'?(registerStep===3?'Criar conta':'Avançar'):authMode==='forgot'?'Enviar link':'Guardar nova palavra-passe'}</button>
    {authMode==='register'&&registerStep>1&&<button type="button" className="switchAuth" onClick={()=>{setRegisterStep(s=>s-1);setAuthMsg('')}}>Voltar</button>}
    {authMsg&&<div className="formError">{authMsg}</div>}</form>}
+  {!twoFactorChallenge&&(authMode==='login'||authMode==='register')&&<div className="socialAuthBlock">
+   <div className="socialAuthDivider"><span>ou</span></div>
+   <button type="button" className="socialAuthButton" onClick={()=>setAuthMsg('O acesso com Google será ativado depois de configurar as credenciais OAuth da BaBuLo Play.')}><span className="socialGoogleMark">G</span><b>Continuar com Google</b></button>
+   <button type="button" className="socialAuthButton" onClick={()=>setAuthMsg('O acesso com Facebook será ativado depois de configurar as credenciais OAuth da BaBuLo Play.')}><span className="socialFacebookMark">f</span><b>Continuar com Facebook</b></button>
+   <button type="button" className="socialAuthButton" onClick={()=>setAuthMsg('O acesso com Apple será ativado depois de configurar as credenciais OAuth da BaBuLo Play.')}><span className="socialAppleMark">●</span><b>Continuar com Apple</b></button>
+  </div>}
   {!twoFactorChallenge&&authMode==='login'&&<button className="switchAuth" onClick={()=>{setAuthMode('forgot');setAuthMsg('');setPassword('')}}>Esqueci a minha palavra-passe</button>}
   {!twoFactorChallenge&&authMode!=='reset'&&<button className="switchAuth" onClick={()=>{setAuthMode(authMode==='login'?'register':'login');setRegisterStep(1);setAuthMsg('');setPassword('')}}>{authMode==='login'||authMode==='forgot'?'Ainda não tenho conta':'Já tenho conta'}</button>}
   </div></div>}
