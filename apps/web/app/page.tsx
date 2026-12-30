@@ -511,7 +511,7 @@ function formatTime(value:number){
           {artistProfileLoading&&<p>A carregar perfil do artista...</p>}
           {artistProfileError&&<p>{artistProfileError}</p>}
           {artistProfile.artist&&<>
-            <div className="artistProfileHeader" style={{minHeight:250,display:'flex',alignItems:'flex-end',padding:'24px 26px',background:`linear-gradient(90deg,rgba(0,0,0,.82),rgba(0,0,0,.16)),linear-gradient(0deg,rgba(0,0,0,.72),transparent 70%),url('${mediaUrl(artistProfile.artist.photo_url,img.face)}') center 35%/cover`,borderRadius:18,position:'relative'}}>
+            <div className="artistProfileHeader" style={{minHeight:320,display:'flex',alignItems:'flex-end',padding:'28px 30px',background:`linear-gradient(90deg,rgba(0,0,0,.76),rgba(0,0,0,.10)),linear-gradient(0deg,rgba(0,0,0,.70),transparent 72%),url('${mediaUrl(artistProfile.artist.photo_url,img.face)}') center 22%/cover`,borderRadius:18,position:'relative'}}>
               <div style={{color:'#fff',width:'100%',textAlign:'left'}}>
                 <h1 style={{fontSize:32,lineHeight:1.08,margin:'0 0 6px',fontWeight:800,display:'flex',alignItems:'center',gap:8,flexWrap:'wrap'}}>{artistProfile.artist.stage_name}{String(artistProfile.artist.verification_status||'').toUpperCase()==='VERIFIED'&&<span className="artistVerifiedBadge" title="Artista verificado" aria-label="Artista verificado">✓</span>}</h1>
                 <p style={{margin:'0 0 10px',fontWeight:600,fontSize:12}}>{Number(artistProfile.artist.followers||0).toLocaleString('pt-PT')} seguidores</p>
@@ -965,11 +965,28 @@ function AccountManagement({token,isOwner,me}:{token:string;isOwner:boolean;me?:
 }
 
 function ArtistPublicGallery({artist,fallback}:{artist:any;fallback:string}){
- const photos=(Array.isArray(artist.gallery_images)?artist.gallery_images:[]).filter(Boolean);
+ const photos=(Array.isArray(artist.gallery_images)?artist.gallery_images:[]).filter((photo:any)=>typeof photo==='string'&&photo.trim());
  const items=photos.length?photos:[artist.photo_url||fallback];
- const [index,setIndex]=useState(0); const current=Math.min(index,items.length-1);
- useEffect(()=>{if(items.length<2)return;const timer=window.setInterval(()=>setIndex(v=>(v+1)%items.length),2000);return()=>window.clearInterval(timer)},[items.length]);
- return <div style={{position:'relative',width:'100%'}}><img style={{display:'block',width:'100%',height:'clamp(300px,48vw,560px)',objectFit:'cover',objectPosition:'center',borderRadius:10}} src={mediaUrl(items[current],fallback)} alt={`${artist.stage_name} — fotografia ${current+1}`}/>{items.length>1&&<><button type="button" aria-label="Fotografia anterior" onClick={()=>setIndex(v=>(v-1+items.length)%items.length)} style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',border:0,borderRadius:'50%',width:38,height:38,background:'#000a',color:'#fff',fontSize:24,cursor:'pointer'}}>‹</button><button type="button" aria-label="Próxima fotografia" onClick={()=>setIndex(v=>(v+1)%items.length)} style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',border:0,borderRadius:'50%',width:38,height:38,background:'#000a',color:'#fff',fontSize:24,cursor:'pointer'}}>›</button><div style={{display:'flex',justifyContent:'center',gap:7,marginTop:10}}>{items.map((_:any,i:number)=><button key={i} aria-label={`Ver fotografia ${i+1}`} onClick={()=>setIndex(i)} style={{width:8,height:8,padding:0,border:0,borderRadius:99,background:i===current?'#1ed760':'#666',cursor:'pointer'}}/>)}</div></>}</div>
+ const [index,setIndex]=useState(0);
+ const current=((index%items.length)+items.length)%items.length;
+ const imageUrls=items.map((url:string)=>mediaUrl(url,fallback));
+ // Preload the gallery so the two-second rotation does not show blank frames on slower connections.
+ useEffect(()=>{imageUrls.forEach((url:string)=>{const preload=new Image();preload.src=url})},[imageUrls.join('|')]);
+ useEffect(()=>{
+  setIndex(0);
+  if(items.length<2)return;
+  const timer=window.setInterval(()=>setIndex(previous=>(previous+1)%items.length),2000);
+  return()=>window.clearInterval(timer);
+ },[items.length,imageUrls.join('|')]);
+ const goTo=(next:number)=>setIndex(((next%items.length)+items.length)%items.length);
+ return <div style={{position:'relative',width:'100%'}}>
+  <img key={imageUrls[current]} style={{display:'block',width:'100%',height:'clamp(340px,52vw,620px)',objectFit:'cover',objectPosition:'center center',borderRadius:10,background:'#111'}} src={imageUrls[current]} alt={`${artist.stage_name} — fotografia ${current+1}`} loading="eager"/>
+  {items.length>1&&<>
+   <button type="button" aria-label="Fotografia anterior" onClick={()=>goTo(current-1)} style={{position:'absolute',left:12,top:'50%',transform:'translateY(-50%)',border:0,borderRadius:'50%',width:42,height:42,background:'#000b',color:'#fff',fontSize:26,cursor:'pointer'}}>‹</button>
+   <button type="button" aria-label="Próxima fotografia" onClick={()=>goTo(current+1)} style={{position:'absolute',right:12,top:'50%',transform:'translateY(-50%)',border:0,borderRadius:'50%',width:42,height:42,background:'#000b',color:'#fff',fontSize:26,cursor:'pointer'}}>›</button>
+   <div style={{display:'flex',justifyContent:'center',gap:8,marginTop:10}}>{items.map((_:any,i:number)=><button type="button" key={`${i}-${imageUrls[i]}`} aria-label={`Ver fotografia ${i+1}`} aria-current={i===current?'true':undefined} onClick={()=>goTo(i)} style={{width:9,height:9,padding:0,border:0,borderRadius:99,background:i===current?'#1ed760':'#666',cursor:'pointer'}}/>)}</div>
+  </>}
+ </div>
 }
 
 function ArtistProfileHub({token,me,onClose}:{token:string;me:any;onClose:()=>void}){
