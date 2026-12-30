@@ -487,6 +487,21 @@ app.post('/api/artists/me/playlists', auth, artistOnly, async (req:AuthedRequest
   const client=await pool.connect();
   try{await client.query('begin');const p=(await client.query('insert into artist_playlists(artist_id,title,description,cover_url) values($1,$2,$3,$4) returning *',[artist.id,title,description||null,cover||null])).rows[0];for(let i=0;i<ids.length;i++)await client.query('insert into artist_playlist_tracks(playlist_id,track_id,position) values($1,$2,$3)',[p.id,ids[i],i]);await client.query('commit');res.status(201).json({playlist:p,message:'Playlist criada.'})}catch(e){await client.query('rollback');throw e}finally{client.release()}
 });
+app.put('/api/artists/me/playlists/:id', auth, artistOnly, async (req:AuthedRequest,res)=>{
+  const artist=(await pool.query('select id from artists where user_id=$1 limit 1',[req.user!.id])).rows[0];
+  if(!artist)return res.status(404).json({error:'Perfil de artista não encontrado.'});
+  const title=String(req.body?.title||'').trim().slice(0,120),description=String(req.body?.description||'').trim().slice(0,1000),cover=String(req.body?.cover_url||'').trim().slice(0,2000);
+  const ids=Array.isArray(req.body?.track_ids)?[...new Set(req.body.track_ids.map((x:any)=>String(x)))].slice(0,100):[];
+  if(!title)return res.status(400).json({error:'O nome da playlist é obrigatório.'});
+  if(!ids.length)return res.status(400).json({error:'Seleciona pelo menos uma música.'});
+  const exists=await pool.query('select id from artist_playlists where id=$1 and artist_id=$2',[req.params.id,artist.id]);
+  if(!exists.rowCount)return res.status(404).json({error:'Playlist não encontrada.'});
+  const allowed=await pool.query(`select distinct t.id from tracks t join releases r on r.id=t.primary_release_id left join track_artists ta on ta.track_id=t.id and ta.role='PRIMARY' where t.id=any($2::uuid[]) and t.status='PUBLISHED' and r.status='PUBLISHED' and (r.primary_artist_id=$1 or ta.artist_id=$1)`,[artist.id,ids]);
+  if(allowed.rows.length!==ids.length)return res.status(400).json({error:'Uma ou mais músicas não pertencem ao teu catálogo publicado.'});
+  const client=await pool.connect();
+  try{await client.query('begin');await client.query('update artist_playlists set title=$1,description=$2,cover_url=$3,updated_at=now() where id=$4 and artist_id=$5',[title,description||null,cover||null,req.params.id,artist.id]);await client.query('delete from artist_playlist_tracks where playlist_id=$1',[req.params.id]);for(let i=0;i<ids.length;i++)await client.query('insert into artist_playlist_tracks(playlist_id,track_id,position) values($1,$2,$3)',[req.params.id,ids[i],i]);await client.query('commit');res.json({ok:true,message:'Playlist atualizada.'})}catch(e){await client.query('rollback');throw e}finally{client.release()}
+});
+
 app.delete('/api/artists/me/playlists/:id', auth, artistOnly, async (req:AuthedRequest,res)=>{
   const q=await pool.query(`delete from artist_playlists p using artists a where p.artist_id=a.id and a.user_id=$1 and p.id=$2 returning p.id`,[req.user!.id,req.params.id]);
   if(!q.rowCount)return res.status(404).json({error:'Playlist não encontrada.'});
@@ -778,6 +793,7 @@ app.post('/api/uploads', auth, upload.single('file'), async (req:AuthedRequest,r
   const ext=path.extname(req.file.originalname).toLowerCase();
   const audioExts=['.wav','.flac','.mp3']; const imageExts=['.jpg','.jpeg','.png'];
   if(kind==='artist-gallery' && (!['.jpg','.jpeg','.png','.webp'].includes(ext)||!String(req.file.mimetype||'').startsWith('image/'))){fs.unlinkSync(req.file.path);return res.status(400).json({error:'Fotografia inválida. Usa JPG, PNG ou WEBP.'});}
+  if(kind==='playlist-cover' && (!['.jpg','.jpeg','.png','.webp'].includes(ext)||!String(req.file.mimetype||'').startsWith('image/'))){fs.unlinkSync(req.file.path);return res.status(400).json({error:'Capa inválida. Usa JPG, PNG ou WEBP.'});}
   if(kind==='audio' && !audioExts.includes(ext)){fs.unlinkSync(req.file.path);return res.status(400).json({error:'Áudio inválido. Use WAV, FLAC ou MP3.'});}
   if(kind==='cover' && !imageExts.includes(ext)){fs.unlinkSync(req.file.path);return res.status(400).json({error:'Capa inválida. Use JPG ou PNG.'});}
   if(kind==='cover'){ const d=imageDimensions(req.file.path); if(!d || d.width!==600 || d.height!==600){ fs.unlinkSync(req.file.path); return res.status(400).json({error:d?`Capa inválida: ${d.width}×${d.height}px. A BaBuLo Play exige exatamente 600×600px.`:'Não foi possível ler as dimensões da capa.'}); } }
