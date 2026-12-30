@@ -161,3 +161,18 @@
 .artistAboutInfo p{font-size:13px;line-height:1.55;color:#d0d0d0;margin:0;white-space:pre-wrap}
 .artistAboutInfo small{font-size:11px;color:#aaa}
 @media(max-width:600px){.artistAboutCard{grid-template-columns:1fr;gap:12px}.artistAboutPhoto{height:190px}.artistAboutInfo{padding:2px 3px 8px}}
+
+
+/* V10.4.57 — Modal de autenticação adaptável e feedback dos botões */
+.authModalScrollable{max-height:calc(100dvh - 32px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;scrollbar-width:thin;scrollbar-color:#19d995 #11191c}
+.authModalScrollable::-webkit-scrollbar{width:9px}
+.authModalScrollable::-webkit-scrollbar-track{background:#11191c;border-radius:9px}
+.authModalScrollable::-webkit-scrollbar-thumb{background:#19d995;border:2px solid #11191c;border-radius:9px}
+.authModalScrollable::-webkit-scrollbar-thumb:hover{background:#35f0ae}
+.authSubmitButton{min-height:46px;display:flex;align-items:center;justify-content:center;gap:8px}
+.authSubmitButton:disabled{opacity:.82;cursor:wait}
+.buttonDots{display:inline-flex;align-items:center;gap:3px;height:1em}
+.buttonDots i{display:block;width:5px;height:5px;border-radius:50%;background:currentColor;animation:babuloButtonDot 1s infinite ease-in-out}
+.buttonDots i:nth-child(2){animation-delay:.16s}.buttonDots i:nth-child(3){animation-delay:.32s}
+@keyframes babuloButtonDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+@media(max-height:680px){.authModalScrollable{max-height:calc(100dvh - 20px);padding-top:24px;padding-bottom:20px}.authModalScrollable>img{width:112px;margin-bottom:8px}.authModalScrollable h2{margin:6px 0 14px}}

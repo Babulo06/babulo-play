@@ -101,6 +101,7 @@ const [searchError,setSearchError]=useState('');
 
 },[query,blockedArtistIds]);
  const [authOpen,setAuthOpen]=useState(false),[authMode,setAuthMode]=useState<'login'|'register'|'forgot'|'reset'>('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[stageName,setStageName]=useState(''),[accountRole,setAccountRole]=useState<'LISTENER'|'ARTIST'>('LISTENER'),[authMsg,setAuthMsg]=useState(''),[showPassword,setShowPassword]=useState(false),[twoFactorChallenge,setTwoFactorChallenge]=useState<string|null>(null),[twoFactorCode,setTwoFactorCode]=useState(''),[resetToken,setResetToken]=useState('');
+ const [authBusy,setAuthBusy]=useState(false),[authButtonState,setAuthButtonState]=useState<'idle'|'loading'|'success'|'error'>('idle');
   const [registerStep,setRegisterStep]=useState(1),[fullName,setFullName]=useState(''),[birthDate,setBirthDate]=useState(''),[gender,setGender]=useState('UNDISCLOSED'),[termsAccepted,setTermsAccepted]=useState(false),[marketingEmails,setMarketingEmails]=useState(false),[dataSharing,setDataSharing]=useState(false);
  const [me,setMe]=useState<any>(null),[dashboard,setDashboard]=useState(false),[mappingOpen,setMappingOpen]=useState(false),[profileOpen,setProfileOpen]=useState(false);
  const [likedIds,setLikedIds]=useState<string[]>([]),[historyIds,setHistoryIds]=useState<string[]>([]),[notificationsOpen,setNotificationsOpen]=useState(false);
@@ -315,19 +316,37 @@ function formatTime(value:number){
  
  async function finishLogin(d:any){localStorage.setItem('babulo_token',d.token);setToken(d.token);const mr=await fetch(API+'/api/auth/me',{headers:{Authorization:`Bearer ${d.token}`}});const profile=mr.ok?await mr.json():d;setMe(profile);localStorage.setItem('babulo_profile',JSON.stringify(profile));const artist=profile?.user?.role==='ARTIST'||profile?.role==='ARTIST';if(artist)localStorage.setItem('babulo_artist_last_activity',String(Date.now()));else localStorage.removeItem('babulo_artist_last_activity');setDashboard(Boolean(artist));localStorage.setItem('babulo_dashboard',artist?'1':'0');setAuthOpen(false);setAuthMsg('');setTwoFactorChallenge(null);setTwoFactorCode('');}
   async function submitAuth(e:React.FormEvent){
-   e.preventDefault();setAuthMsg('');
+   e.preventDefault();if(authBusy)return;
+   setAuthBusy(true);setAuthButtonState('loading');setAuthMsg('');
+   let navigated=false;
    try{
-    if(authMode==='register'&&registerStep<3){setRegisterStep(s=>s+1);return;}
-    if(authMode==='forgot'){const r=await fetch(API+'/api/auth/forgot-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível enviar');setAuthMsg(d.message||'Verifica o teu email.');return;}
-    if(authMode==='reset'){const r=await fetch(API+'/api/auth/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:resetToken,password})});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível redefinir');setAuthMsg(d.message||'Palavra-passe alterada.');setAuthMode('login');setPassword('');return;}
+    if(authMode==='register'&&registerStep<3){setRegisterStep(s=>s+1);setAuthButtonState('idle');return;}
+    if(authMode==='forgot'){
+      const r=await fetch(API+'/api/auth/forgot-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email})});
+      const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível enviar');
+      setAuthMsg(d.message||'Verifica o teu email.');setAuthButtonState('success');window.setTimeout(()=>setAuthButtonState('idle'),1600);return;
+    }
+    if(authMode==='reset'){
+      const r=await fetch(API+'/api/auth/reset-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:resetToken,password})});
+      const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível redefinir');
+      setAuthMsg(d.message||'Palavra-passe alterada.');setAuthMode('login');setPassword('');setAuthButtonState('idle');navigated=true;return;
+    }
     const url=authMode==='login'?'/api/auth/login':'/api/auth/register';
     const body=authMode==='login'?{email,password}:{email,password,role:accountRole,stageName:accountRole==='ARTIST'?stageName:undefined,fullName,birthDate,gender,termsAccepted,marketingEmails,dataSharing};
-    const r=await fetch(API+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar');
-    if(authMode==='register'){setAuthMsg(d.message||'Conta criada. Verifica o teu email.');setAuthMode('login');setRegisterStep(1);setPassword('');return;}
-    if(d.requires2FA){setTwoFactorChallenge(d.challenge);setAuthMsg('Confirma o código de 6 dígitos da tua aplicação autenticadora.');return;}await finishLogin(d);
-   }catch(err:any){setAuthMsg(err.message)}
+    const r=await fetch(API+url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar');
+    if(authMode==='register'){setAuthMsg(d.message||'Conta criada. Verifica o teu email.');setAuthMode('login');setRegisterStep(1);setPassword('');setAuthButtonState('idle');navigated=true;return;}
+    if(d.requires2FA){setTwoFactorChallenge(d.challenge);setAuthMsg('Confirma o código de 6 dígitos da tua aplicação autenticadora.');setAuthButtonState('idle');navigated=true;return;}
+    await finishLogin(d);setAuthButtonState('idle');navigated=true;
+   }catch(err:any){setAuthMsg(err.message||'Ocorreu um erro. Tenta novamente.');setAuthButtonState('error');window.setTimeout(()=>setAuthButtonState('idle'),2200);}
+   finally{setAuthBusy(false);if(navigated)setAuthButtonState('idle');}
   }
- async function verifyLogin2FA(e:React.FormEvent){e.preventDefault();setAuthMsg('');try{const r=await fetch(API+'/api/auth/verify-2fa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challenge:twoFactorChallenge,code:twoFactorCode})});const d=await r.json();if(!r.ok)throw Error(d.error||'Código 2FA inválido');await finishLogin(d);}catch(err:any){setAuthMsg(err.message)}}
+ async function verifyLogin2FA(e:React.FormEvent){
+  e.preventDefault();if(authBusy)return;setAuthBusy(true);setAuthButtonState('loading');setAuthMsg('');
+  try{const r=await fetch(API+'/api/auth/verify-2fa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challenge:twoFactorChallenge,code:twoFactorCode})});const d=await r.json();if(!r.ok)throw Error(d.error||'Código 2FA inválido');await finishLogin(d);setAuthButtonState('idle');}
+  catch(err:any){setAuthMsg(err.message||'Não foi possível validar o código.');setAuthButtonState('error');window.setTimeout(()=>setAuthButtonState('idle'),2200);}
+  finally{setAuthBusy(false);}
+ }
  function logout(){const currentToken=localStorage.getItem('babulo_token');if(currentToken)fetch(API+'/api/auth/logout',{method:'POST',headers:{Authorization:`Bearer ${currentToken}`}}).catch(()=>{});localStorage.removeItem('babulo_token');localStorage.removeItem('babulo_dashboard');localStorage.removeItem('babulo_profile');localStorage.removeItem('babulo_artist_last_activity');setToken(null);setMe(null);setDashboard(false);setReleases([])}
  async function loadReleases(){if(!token)return;const r=await fetch(API+'/api/artists/me/releases',{headers:{Authorization:`Bearer ${token}`}});const d=await r.json();if(r.ok)setReleases(d.releases||[])}
  const role=me?.user?.role||me?.role||'';
@@ -679,8 +698,8 @@ function formatTime(value:number){
 />
   
   {distOpen&&token&&<DistributionPanel token={token} releases={releases} onClose={()=>setDistOpen(false)}/>}{releaseOpen&&token&&<ReleaseWizard token={token} editReleaseId={editingReleaseId} onClose={()=>{setReleaseOpen(false);setEditingReleaseId(null)}} onDone={()=>{setReleaseOpen(false);setEditingReleaseId(null);loadReleases()}}/>}
-  {authOpen&&<div className="modalBackdrop" onMouseDown={()=>setAuthOpen(false)}><div className="authModal" onMouseDown={e=>e.stopPropagation()}><button className="modalClose" onClick={()=>setAuthOpen(false)}>✕</button><img src={img.logo} alt="BaBuLo Play"/><h2>{twoFactorChallenge?'Verificação em 2 etapas':authMode==='login'?'Entrar na BaBuLo Play':authMode==='register'?'Criar conta':authMode==='forgot'?'Recuperar palavra-passe':'Nova palavra-passe'}</h2>
-  {twoFactorChallenge?<form onSubmit={verifyLogin2FA}><p className="authHint">Abre o teu Google Authenticator, Microsoft Authenticator ou app compatível e introduz o código de 6 dígitos.</p><input inputMode="numeric" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value.replace(/\D/g,''))} placeholder="Código de 6 dígitos" required/><button className="primary full">Confirmar 2FA</button></form>:
+  {authOpen&&<div className="modalBackdrop" onMouseDown={()=>setAuthOpen(false)}><div className="authModal authModalScrollable" onMouseDown={e=>e.stopPropagation()}><button className="modalClose" onClick={()=>setAuthOpen(false)}>✕</button><img src={img.logo} alt="BaBuLo Play"/><h2>{twoFactorChallenge?'Verificação em 2 etapas':authMode==='login'?'Entrar na BaBuLo Play':authMode==='register'?'Criar conta':authMode==='forgot'?'Recuperar palavra-passe':'Nova palavra-passe'}</h2>
+  {twoFactorChallenge?<form onSubmit={verifyLogin2FA}><p className="authHint">Abre o teu Google Authenticator, Microsoft Authenticator ou app compatível e introduz o código de 6 dígitos.</p><input inputMode="numeric" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value.replace(/\D/g,''))} placeholder="Código de 6 dígitos" required/><button className="primary full authSubmitButton" disabled={authBusy}>{authButtonState==='loading'?<><span className="buttonDots" aria-label="A processar"><i/><i/><i/></span> A processar</>:authButtonState==='success'?'✓ Feito':authButtonState==='error'?'✕ Erro':'Confirmar 2FA'}</button></form>:
   <form onSubmit={submitAuth}>
    {authMode==='register'&&<><div className="roleSwitch"><button type="button" className={accountRole==='LISTENER'?'selected':''} onClick={()=>{setAccountRole('LISTENER');setStageName('')}}>Ouvinte</button><button type="button" className={accountRole==='ARTIST'?'selected':''} onClick={()=>setAccountRole('ARTIST')}>Artista</button></div>
    <div className="authHint" style={{margin:'10px 0 14px'}}>Etapa {registerStep} de 3 · {registerStep===1?'Criar palavra-passe':registerStep===2?'Fala-nos de ti':'Termos e condições'}</div><div style={{height:4,background:'rgba(255,255,255,.12)',borderRadius:8,overflow:'hidden',marginBottom:16}}><div style={{height:'100%',width:`${registerStep*33.333}%`,background:'#1ed760',transition:'width .2s'}}/></div>
@@ -691,7 +710,7 @@ function formatTime(value:number){
    {authMode!=='register'&&authMode!=='reset'&&<input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" required/>}
    {authMode==='reset'&&<p className="authHint">Define uma nova palavra-passe com pelo menos 8 caracteres.</p>}
    {authMode!=='forgot'&&authMode!=='register'&&<div className="passwordField"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder={authMode==='reset'?'Nova palavra-passe (mín. 8 caracteres)':'Palavra-passe (mín. 8 caracteres)'} required minLength={8}/><button type="button" className="passwordEye" aria-label={showPassword?'Ocultar palavra-passe':'Mostrar palavra-passe'} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'🙈':'👁️'}</button></div>}
-   <button className="primary full">{authMode==='login'?'Entrar':authMode==='register'?(registerStep===3?'Criar conta':'Avançar'):authMode==='forgot'?'Enviar link':'Guardar nova palavra-passe'}</button>
+   <button className="primary full authSubmitButton" disabled={authBusy}>{authButtonState==='loading'?<><span className="buttonDots" aria-label="A processar"><i/><i/><i/></span> A processar</>:authButtonState==='success'?'✓ Feito':authButtonState==='error'?'✕ Erro':authMode==='login'?'Entrar':authMode==='register'?(registerStep===3?'Criar conta':'Avançar'):authMode==='forgot'?'Enviar link':'Guardar nova palavra-passe'}</button>
    {authMode==='register'&&registerStep>1&&<button type="button" className="switchAuth" onClick={()=>{setRegisterStep(s=>s-1);setAuthMsg('')}}>Voltar</button>}
    {authMsg&&<div className="formError">{authMsg}</div>}</form>}
   {!twoFactorChallenge&&authMode==='login'&&<button className="switchAuth" onClick={()=>{setAuthMode('forgot');setAuthMsg('');setPassword('')}}>Esqueci a minha palavra-passe</button>}
