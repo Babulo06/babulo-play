@@ -329,7 +329,7 @@ app.get('/api/auth/google', async (req,res)=>{
   const cfg=googleOAuthConfig();
   if(!cfg.clientId||!cfg.clientSecret||!cfg.redirectUri) return res.status(503).send('Login Google ainda não está configurado.');
   const state=randomToken(24);
-  res.cookie('babulo_google_state',state,{httpOnly:true,secure:true,sameSite:'lax',maxAge:10*60*1000,path:'/api/auth/google'});
+  res.setHeader('Set-Cookie', `babulo_google_state=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax`);
   const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');
   url.searchParams.set('client_id',cfg.clientId); url.searchParams.set('redirect_uri',cfg.redirectUri);
   url.searchParams.set('response_type','code'); url.searchParams.set('scope','openid email profile');
@@ -341,7 +341,7 @@ app.get('/api/auth/google/callback', async (req,res)=>{
   const fail=(message:string)=>res.redirect(`${cfg.webOrigin}/?oauth_error=${encodeURIComponent(message)}`);
   try{
     const state=String(req.query.state||''); const saved=readCookie(req,'babulo_google_state');
-    res.clearCookie('babulo_google_state',{httpOnly:true,secure:true,sameSite:'lax',path:'/api/auth/google'});
+    res.append('Set-Cookie', 'babulo_google_state=; Max-Age=0; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax');
     if(!state||!saved||state!==saved) return fail('A validação de segurança do Google expirou. Tenta novamente.');
     if(req.query.error) return fail('O acesso com Google foi cancelado.');
     const code=String(req.query.code||''); if(!code) return fail('O Google não devolveu o código de acesso.');
