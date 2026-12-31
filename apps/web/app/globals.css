@@ -213,3 +213,17 @@
 /* BaBuLo Play — ajuste compacto do modal de autenticação */
 @media(max-width:480px){.modalBackdrop{padding:10px}.authModal{width:min(380px,100%);padding:18px 16px;border-radius:14px}.authModal>img{width:108px;height:48px;margin-bottom:6px}.authModal h2{font-size:19px;margin:4px 0 12px}.authModalScrollable{max-height:calc(100dvh - 20px)}.socialAuthButton{min-height:41px}}
 @media(max-height:700px){.authModal{padding-top:16px;padding-bottom:16px}.authModal>img{height:44px;width:108px;margin-bottom:5px}.authModal h2{margin:3px 0 10px}.authModal form{gap:7px}.socialAuthButton{min-height:40px}.socialAuthBlock{gap:6px}}
+
+/* Página institucional Sobre Nós */
+.aboutPage{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(230px,.85fr);gap:clamp(28px,5vw,76px);max-width:1180px;margin:30px auto 70px;padding:0 clamp(18px,4vw,54px);align-items:start}
+.aboutCopy>small{color:#12d99a;font-weight:800;letter-spacing:.12em;font-size:11px}
+.aboutCopy h1{font-size:clamp(34px,4vw,52px);line-height:1.08;margin:12px 0 26px}
+.aboutCopy p{font-size:15px;line-height:1.8;color:#c6cecc;margin:0 0 18px;max-width:760px}
+.aboutCopy h2{font-size:clamp(21px,2.4vw,28px);line-height:1.35;margin:28px 0 10px;color:#f5f8f7}
+.aboutCopy .aboutTagline{color:#16dfa1;font-weight:700;letter-spacing:.02em}
+.aboutAside{background:#101817;border:1px solid rgba(22,223,161,.2);border-radius:16px;padding:25px;position:sticky;top:24px}
+.aboutAside h2{font-size:20px;margin:0 0 12px;color:#f5f8f7}
+.aboutAside h2:not(:first-child){margin-top:27px}
+.aboutAside p,.aboutAside li{font-size:14px;line-height:1.7;color:#b9c4c1}
+.aboutAside ul{padding-left:20px;margin:0 0 22px}
+@media(max-width:760px){.aboutPage{grid-template-columns:1fr;margin-top:18px;padding:0 16px;gap:24px}.aboutAside{position:static}.aboutCopy p{font-size:14px;line-height:1.7}}
