@@ -1,0 +1,17 @@
+BaBuLo Play — patch Login Google (V10.4.56)
+
+Substituir os ficheiros:
+- apps/api/src/server.ts
+- apps/web/app/page.tsx
+
+Adicionar no serviço babulo-play-api (Render > Environment):
+- GOOGLE_CLIENT_ID = ID do cliente OAuth criado no Google Cloud
+- GOOGLE_CLIENT_SECRET = segredo do cliente OAuth
+- GOOGLE_REDIRECT_URI = https://babulo-play-api.onrender.com/api/auth/google/callback
+- WEB_ORIGIN = https://babuloplay.com
+
+No Google Cloud, configurar:
+- Origem JavaScript autorizada: https://babuloplay.com
+- URI de redirecionamento autorizado: https://babulo-play-api.onrender.com/api/auth/google/callback
+
+Não publicar nem partilhar GOOGLE_CLIENT_SECRET. O patch não altera Facebook nem Apple.
