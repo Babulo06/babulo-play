@@ -12,7 +12,7 @@ const mediaUrl=(value:any,fallback:string)=>{
   return API.replace(/\/$/,'')+'/'+url.replace(/^\/+/,'');
 };
 const normalizeSearch=(value:any)=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-const nav=['Início','Explorar','Biblioteca','Playlists','Artistas','Álbuns','Géneros','Plano Boss'];
+const nav=['Início','Explorar','Biblioteca','Playlists','Artistas','Álbuns','Géneros','Planos'];
 const releaseTypes=[['SINGLE','Single'],['EP','EP'],['ALBUM','Álbum'],['ALBUM_PRO','Álbum Pro']];
 export default function Home(){
  const [tracks,setTracks]=useState<Track[]>([]),[current,setCurrent]=useState<Track|null>(null),[query,setQuery]=useState(''),[playing,setPlaying]=useState(false),[menu,setMenu]=useState('Início');
@@ -435,7 +435,13 @@ function formatTime(value:number){
   }
  }
  return <main className="app">
-  <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>Publicite Aqui</p></div><div className="sidePremium"><b>Plano Boss</b><span>Mais música. Menos anúncios.</span><button onClick={()=>setMenu('Premium')}>Conhecer Plano Boss</button></div></aside>
+  <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>Publicite Aqui</p><div className="adPlanList">{[
+  {name:'Plano Fácil',price:'1.000 Kz',duration:'1 dia',image:'/media/plans/plano-facil.webp'},
+  {name:'Plano Fácil +',price:'5.000 Kz',duration:'7 dias',image:'/media/plans/plano-facil-mais.webp'},
+  {name:'Plano Família',price:'8.000 Kz',duration:'14 dias',image:'/media/plans/plano-familia.webp'},
+  {name:'Plano Duro',price:'14.999 Kz',duration:'30 dias',image:'/media/plans/plano-duro.webp'},
+  {name:'Plano Boss',price:'42.999 Kz',duration:'3 meses',image:'/media/plans/plano-boss.webp'}
+].map(plan=><button type="button" className="adPlanCard" key={plan.name} onClick={()=>setMenu('Planos')} aria-label={`Ver ${plan.name}`}><img src={plan.image} alt={plan.name}/><span><b>{plan.name}</b><small>{plan.price} · {plan.duration}</small></span></button>)}</div></div><div className="sidePremium"><b>Planos BaBuLo</b><span>Escolhe a experiência ideal para ti.</span><button onClick={()=>setMenu('Planos')}>Ver todos os planos</button></div></aside>
   <section className="content">
 <header className="topbar">
 <div className="mobileBrand"><img src={img.logo} alt="BaBuLo Play"/></div>
@@ -555,7 +561,7 @@ function formatTime(value:number){
     </div>
   )}
 </div>
-)}<button className="bell" onClick={()=>setNotificationsOpen(v=>!v)} title="Notificações">♧</button>{token?(isArtist||isAdmin?<div className="profile clickable" onClick={()=>{const next=!dashboard;setDashboard(next);localStorage.setItem('babulo_dashboard',next?'1':'0');if(next&&isArtist)loadReleases()}}><img src={img.face} alt="Perfil"/><div><b>{me?.user?.email||'Minha conta'}</b><small>{isArtist?'Artista':'Admin'}</small></div><span>⌄</span></div>:<div className="listenerAccountMenuWrap" ref={listenerAccountMenuRef}><button type="button" className="listenerAccountAvatar" aria-label="Abrir menu da conta" aria-expanded={listenerAccountMenuOpen} onClick={()=>setListenerAccountMenuOpen(v=>!v)}>{listenerAvatar?<img src={mediaUrl(listenerAvatar,img.face)} alt="Foto de perfil"/>:<span>{listenerInitial}</span>}<span className="listenerAccountChevron">⌄</span></button>{listenerAccountMenuOpen&&<div className="listenerAccountDropdown" role="menu"><div className="listenerAccountHeading"><strong>{listenerDisplayName}</strong><small>Conta de ouvinte</small></div>{['Conta','Perfil','Recentes','Plano Boss','Suporte','Baixar','Configurações'].map(item=><button type="button" role="menuitem" key={item} onClick={()=>{setListenerAccountMenuOpen(false);if(item==='Recentes')setMenu('Histórico');else if(item==='Plano Boss')setMenu('Premium');else if(item==='Baixar')setMenu('Downloads');else if(item==='Conta'||item==='Perfil'||item==='Configurações')setMenu('Configurações');else setMenu('Suporte')}}>{item}</button>)}<div className="listenerAccountDivider"/><button type="button" className="listenerAccountLogout" role="menuitem" onClick={()=>{setListenerAccountMenuOpen(false);logout()}}>Sair</button></div>}</div>):<button className="loginTop" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>Entrar</button>}</header>
+)}<button className="bell" onClick={()=>setNotificationsOpen(v=>!v)} title="Notificações">♧</button>{token?(isArtist||isAdmin?<div className="profile clickable" onClick={()=>{const next=!dashboard;setDashboard(next);localStorage.setItem('babulo_dashboard',next?'1':'0');if(next&&isArtist)loadReleases()}}><img src={img.face} alt="Perfil"/><div><b>{me?.user?.email||'Minha conta'}</b><small>{isArtist?'Artista':'Admin'}</small></div><span>⌄</span></div>:<div className="listenerAccountMenuWrap" ref={listenerAccountMenuRef}><button type="button" className="listenerAccountAvatar" aria-label="Abrir menu da conta" aria-expanded={listenerAccountMenuOpen} onClick={()=>setListenerAccountMenuOpen(v=>!v)}>{listenerAvatar?<img src={mediaUrl(listenerAvatar,img.face)} alt="Foto de perfil"/>:<span>{listenerInitial}</span>}<span className="listenerAccountChevron">⌄</span></button>{listenerAccountMenuOpen&&<div className="listenerAccountDropdown" role="menu"><div className="listenerAccountHeading"><strong>{listenerDisplayName}</strong><small>Conta de ouvinte</small></div>{['Conta','Perfil','Recentes','Planos','Suporte','Baixar','Configurações'].map(item=><button type="button" role="menuitem" key={item} onClick={()=>{setListenerAccountMenuOpen(false);if(item==='Recentes')setMenu('Histórico');else if(item==='Planos')setMenu('Planos');else if(item==='Baixar')setMenu('Downloads');else if(item==='Conta'||item==='Perfil'||item==='Configurações')setMenu('Configurações');else setMenu('Suporte')}}>{item}</button>)}<div className="listenerAccountDivider"/><button type="button" className="listenerAccountLogout" role="menuitem" onClick={()=>{setListenerAccountMenuOpen(false);logout()}}>Sair</button></div>}</div>):<button className="loginTop" onClick={()=>{setAuthMode('login');setAuthOpen(true)}}>Entrar</button>}</header>
    {dashboard&&token&&<section className="dashboard"><div><small>ÁREA AUTENTICADA</small><h2>{isArtist?'Painel do Artista':'Minha conta'}</h2><p>{isArtist?'Prepara, valida e envia os teus lançamentos para a equipa BaBuLo.':'A tua conta de ouvinte está ligada ao backend.'}</p>{isArtist&&<><button className="primary" onClick={()=>{setEditingReleaseId(null);setReleaseOpen(true);setReleaseMsg('')}}>＋ Novo lançamento</button></>}</div>{isArtist&&<><div className="releaseList"><h3>📝 Rascunhos e pendentes</h3>{draftReleases.length?<div>{draftReleases.map(r=><div className="releaseRow draftRow" key={r.id} onClick={()=>{setEditingReleaseId(r.id);setReleaseOpen(true);setReleaseMsg('')}} style={{cursor:'pointer'}}><span><b>{r.title||'Sem título'}</b><small>{r.type} · {r.status||'DRAFT'}</small><em>Clicar para continuar →</em></span><button type="button" className="outline danger smallDanger" onClick={async(e)=>{e.stopPropagation();if(!confirm(`Eliminar o lançamento “${r.title||'Sem título'}” e todas as suas faixas?`))return;try{const rr=await fetch(API+`/api/releases/${r.id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});const dd=await rr.json();if(!rr.ok)throw Error(dd.error||'Não foi possível eliminar o lançamento');setReleases(v=>v.filter(x=>x.id!==r.id));setReleaseMsg('');}catch(e:any){setReleaseMsg(e.message)}}}>🗑️ Eliminar álbum</button></div>)}</div>:<p>Nenhum lançamento pendente.</p>}</div><div className="releaseList"><h3>Os meus lançamentos</h3>{releases.length?<div>{releases.map(r=><div className="releaseRow" key={r.id}><span>{r.title}</span><small>{r.type} · {r.status||'DRAFT'}</small></div>)}</div>:<p>Nenhum lançamento criado ainda.</p>}</div></>}<button className="outline" onClick={logout}>Sair</button></section>}
    {notificationsOpen&&<div className="notificationPanel"><button className="modalClose" onClick={()=>setNotificationsOpen(false)}>✕</button><h3>Notificações</h3><p>Bem-vindo à BaBuLo Play. Aqui aparecerão novidades, lançamentos e avisos da tua conta.</p></div>}
    {menu!=='Início'&&<section className="listenerPage">
@@ -639,7 +645,13 @@ function formatTime(value:number){
       )
     )}
     {(menu==='Álbuns'||menu==='Playlists'||menu==='Géneros')&&<div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{menu==='Géneros'?t.genre:menu==='Playlists'?'Playlist BaBuLo':t.artist}</small></button>)}</div>}
-    {menu==='Premium'&&<div className="premiumView"><h2>Plano Boss</h2><p>Desfruta da experiência Plano Boss da BaBuLo Play com menos interrupções e benefícios exclusivos.</p><div className="premiumPlans"><button className="primary" onClick={()=>{setAuthOpen(true);setAuthMode(token?'login':'register')}}>Conhecer planos</button></div></div>}
+    {menu==='Planos'&&<div className="plansPage"><div className="plansPageHead"><small>ASSINATURAS BABULO PLAY</small><h2>Escolhe o teu plano</h2><p>Mais música, mais liberdade. Encontra o plano certo para desfrutares da BaBuLo Play.</p></div><div className="plansGrid">{[
+  {name:'Plano Fácil',price:'1.000 Kz',duration:'1 dia',image:'/media/plans/plano-facil.webp'},
+  {name:'Plano Fácil +',price:'5.000 Kz',duration:'7 dias',image:'/media/plans/plano-facil-mais.webp'},
+  {name:'Plano Família',price:'8.000 Kz',duration:'14 dias',image:'/media/plans/plano-familia.webp'},
+  {name:'Plano Duro',price:'14.999 Kz',duration:'30 dias',image:'/media/plans/plano-duro.webp'},
+  {name:'Plano Boss',price:'42.999 Kz',duration:'3 meses',image:'/media/plans/plano-boss.webp'}
+].map(plan=><article className="planOption" key={plan.name}><img src={plan.image} alt={`Publicidade ${plan.name}`}/><div className="planOptionInfo"><h3>{plan.name}</h3><strong>{plan.price}</strong><span>{plan.duration}</span><button className="primary" onClick={()=>{setAuthOpen(true);setAuthMode(token?'login':'register')}}>Subscrever Agora</button></div></article>)}</div></div>}
     {(menu==='Ajuda'||menu==='Privacidade'||menu==='Termos')&&<div className="emptyPanel"><h2>{menu}</h2><p>Esta secção da BaBuLo Play está preparada para receber o conteúdo oficial. Enquanto isso, podes continuar a ouvir música e gerir a tua conta.</p></div>}
    </section>}
    {mappingOpen&&token&&isArtist&&<ArtistPlatformProfiles token={token} onClose={()=>setMappingOpen(false)}/>}
@@ -664,11 +676,11 @@ function formatTime(value:number){
     <button onClick={()=>{setMenu('Importar suas músicas');window.scrollTo({top:0,behavior:'smooth'})}}>Importar suas músicas</button>
   </div>
   <div className="footerColumn"><h3>Planos BaBuLo</h3>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil+</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Família</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Duro</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Boss</button>
+    <button onClick={()=>{setMenu('Planos');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil</button>
+    <button onClick={()=>{setMenu('Planos');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil+</button>
+    <button onClick={()=>{setMenu('Planos');window.scrollTo({top:0,behavior:'smooth'})}}>Família</button>
+    <button onClick={()=>{setMenu('Planos');window.scrollTo({top:0,behavior:'smooth'})}}>Duro</button>
+    <button onClick={()=>{setMenu('Planos');window.scrollTo({top:0,behavior:'smooth'})}}>Boss</button>
   </div>
   <div className="footerBottom">© 2026 BaBuLo Play · Português · Streaming · Distribuição · Promoção · Publicidade</div>
 </footer></>}</section>
