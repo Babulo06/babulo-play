@@ -269,3 +269,24 @@
 
 /* Página de planos BaBuLo Play */
 .plansPage{padding:30px;max-width:1500px;margin:0 auto}.plansPageHead{margin:0 0 24px}.plansPageHead small{color:#18e99b;font-weight:800;letter-spacing:2px}.plansPageHead h2{font-size:clamp(28px,4vw,42px);margin:8px 0}.plansPageHead p{color:#9aa7a9;margin:0;max-width:650px}.plansGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px}.planOption{min-width:0;overflow:hidden;border:1px solid #25332e;border-radius:16px;background:#0d1412;box-shadow:0 12px 30px rgba(0,0,0,.2)}.planOption>img{display:block;width:100%;height:auto;aspect-ratio:1199/1312;object-fit:cover;object-position:center}.planOption:nth-child(3)>img{aspect-ratio:4/3}.planOptionInfo{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 12px;padding:16px}.planOptionInfo h3{margin:0;font-size:18px}.planOptionInfo strong{color:#20ed9d;font-size:20px}.planOptionInfo span{color:#9da9a6;font-size:13px}.planOptionInfo button{grid-column:1/-1;justify-self:stretch;margin-top:5px}.plansPage .primary{border:0}@media(max-width:850px){.plansGrid{grid-template-columns:1fr}.plansPage{padding:20px 14px}.planOption>img{max-height:620px;object-fit:contain;background:#050807}.planOption:nth-child(3)>img{aspect-ratio:4/3}}
+
+/* Ajuste visual: cartões dos planos mais compactos no desktop */
+.plansPage{max-width:1180px;padding:20px 22px}
+.plansPageHead{margin-bottom:16px}
+.plansPageHead h2{font-size:clamp(24px,3vw,34px)}
+.plansGrid{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.planOption{border-radius:13px}
+.planOption>img{aspect-ratio:1199/1312;max-height:390px;object-fit:cover}
+.planOption:nth-child(3)>img{aspect-ratio:1199/1312}
+.planOptionInfo{padding:12px}
+.planOptionInfo strong{font-size:17px}
+.planOptionInfo button{padding:9px 12px;font-size:13px}
+@media(max-width:1050px){
+  .plansGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .planOption>img{max-height:420px}
+}
+@media(max-width:650px){
+  .plansPage{padding:16px 12px}
+  .plansGrid{grid-template-columns:1fr;gap:14px}
+  .planOption>img{max-height:none;object-fit:contain;background:#050807}
+}
