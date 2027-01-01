@@ -559,7 +559,7 @@ function formatTime(value:number){
    {dashboard&&token&&<section className="dashboard"><div><small>ÁREA AUTENTICADA</small><h2>{isArtist?'Painel do Artista':'Minha conta'}</h2><p>{isArtist?'Prepara, valida e envia os teus lançamentos para a equipa BaBuLo.':'A tua conta de ouvinte está ligada ao backend.'}</p>{isArtist&&<><button className="primary" onClick={()=>{setEditingReleaseId(null);setReleaseOpen(true);setReleaseMsg('')}}>＋ Novo lançamento</button></>}</div>{isArtist&&<><div className="releaseList"><h3>📝 Rascunhos e pendentes</h3>{draftReleases.length?<div>{draftReleases.map(r=><div className="releaseRow draftRow" key={r.id} onClick={()=>{setEditingReleaseId(r.id);setReleaseOpen(true);setReleaseMsg('')}} style={{cursor:'pointer'}}><span><b>{r.title||'Sem título'}</b><small>{r.type} · {r.status||'DRAFT'}</small><em>Clicar para continuar →</em></span><button type="button" className="outline danger smallDanger" onClick={async(e)=>{e.stopPropagation();if(!confirm(`Eliminar o lançamento “${r.title||'Sem título'}” e todas as suas faixas?`))return;try{const rr=await fetch(API+`/api/releases/${r.id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});const dd=await rr.json();if(!rr.ok)throw Error(dd.error||'Não foi possível eliminar o lançamento');setReleases(v=>v.filter(x=>x.id!==r.id));setReleaseMsg('');}catch(e:any){setReleaseMsg(e.message)}}}>🗑️ Eliminar álbum</button></div>)}</div>:<p>Nenhum lançamento pendente.</p>}</div><div className="releaseList"><h3>Os meus lançamentos</h3>{releases.length?<div>{releases.map(r=><div className="releaseRow" key={r.id}><span>{r.title}</span><small>{r.type} · {r.status||'DRAFT'}</small></div>)}</div>:<p>Nenhum lançamento criado ainda.</p>}</div></>}<button className="outline" onClick={logout}>Sair</button></section>}
    {notificationsOpen&&<div className="notificationPanel"><button className="modalClose" onClick={()=>setNotificationsOpen(false)}>✕</button><h3>Notificações</h3><p>Bem-vindo à BaBuLo Play. Aqui aparecerão novidades, lançamentos e avisos da tua conta.</p></div>}
    {menu!=='Início'&&<section className="listenerPage">
-    {menu!=='Artistas'&&<div className="listenerPageHead"><small>BA BULO PLAY</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>}
+    {menu!=='Artistas'&&menu!=='Sobre Nós'&&<div className="listenerPageHead"><small>BA BULO PLAY</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>}
     {menu==='Sobre Nós'&&<div className="aboutPage">
       <div className="aboutCopy">
         <small>BA BULO PLAY</small>
@@ -574,7 +574,7 @@ function formatTime(value:number){
       </div>
       <aside className="aboutAside">
         <h2>A BaBuLo Play</h2>
-        <p>Uma plataforma musical criada em Angola para ligar artistas, música e ouvintes.</p>
+        <p>Uma plataforma musical criada para ligar artistas, música e ouvintes.</p>
         <h2>O que nos move</h2>
         <ul><li>Valorizar artistas e criatividade.</li><li>Aproximar talentos dos seus públicos.</li><li>Facilitar a descoberta e partilha de música.</li><li>Contribuir para o crescimento da música angolana e africana.</li></ul>
         <button className="primary" onClick={()=>setMenu('Artistas')}>Descobrir artistas</button>
@@ -649,26 +649,26 @@ function formatTime(value:number){
    <section className="platformBanner"><img src={img.main} alt="BaBuLo Play"/><div><small>A TUA PLATAFORMA MUSICAL</small><h2>A música africana<br/>tem uma nova casa.</h2><p>Ouve, descobre, apoia artistas e promove os teus lançamentos.</p><button className="primary" onClick={()=>setMenu('Explorar')}>Explorar BaBuLo Play</button></div></section>
    <SectionTitle title="Artista em destaque" link="Ver artista →"/><section className="artistPromo"><div className="artistPhoto"><img src={img.live} alt="Young Black Baby em atuação"/></div><div><small>ARTISTA EM DESTAQUE</small><h2>Young Black Baby</h2><p>Uma apresentação baseada nas imagens reais fornecidas para a plataforma.</p><button className="outline" onClick={()=>setMenu('Artistas')}>Ver perfil do artista</button></div><img className="release" src={img.cover} alt="Amanhã De Manhã"/></section><footer className="siteFooter">
   <div className="footerColumn"><h3>Empresa</h3>
-    <button onClick={()=>setMenu('Sobre Nós')}>Sobre Nós</button>
+    <button onClick={()=>{setMenu('Sobre Nós');window.scrollTo({top:0,behavior:'smooth'})}}>Sobre Nós</button>
   </div>
   <div className="footerColumn"><h3>Comunidades</h3>
     <button onClick={()=>setAuthOpen(true)}>Para Artistas</button>
-    <button onClick={()=>setMenu('Publicidade')}>Publicidade</button>
-    <button onClick={()=>setMenu('Investidores')}>Investidores</button>
-    <button onClick={()=>setMenu('Fornecedores')}>Fornecedores</button>
+    <button onClick={()=>{setMenu('Publicidade');window.scrollTo({top:0,behavior:'smooth'})}}>Publicidade</button>
+    <button onClick={()=>{setMenu('Investidores');window.scrollTo({top:0,behavior:'smooth'})}}>Investidores</button>
+    <button onClick={()=>{setMenu('Fornecedores');window.scrollTo({top:0,behavior:'smooth'})}}>Fornecedores</button>
   </div>
   <div className="footerColumn"><h3>Links úteis</h3>
-    <button onClick={()=>setMenu('Ajuda')}>Suporte</button>
-    <button onClick={()=>setMenu('Aplicativo móvel grátis')}>Aplicativo móvel grátis</button>
-    <button onClick={()=>setMenu('Letras das músicas mais ouvidas')}>Letras das músicas mais ouvidas</button>
-    <button onClick={()=>setMenu('Importar suas músicas')}>Importar suas músicas</button>
+    <button onClick={()=>{setMenu('Ajuda');window.scrollTo({top:0,behavior:'smooth'})}}>Suporte</button>
+    <button onClick={()=>{setMenu('Aplicativo móvel grátis');window.scrollTo({top:0,behavior:'smooth'})}}>Aplicativo móvel grátis</button>
+    <button onClick={()=>{setMenu('Letras das músicas mais ouvidas');window.scrollTo({top:0,behavior:'smooth'})}}>Letras das músicas mais ouvidas</button>
+    <button onClick={()=>{setMenu('Importar suas músicas');window.scrollTo({top:0,behavior:'smooth'})}}>Importar suas músicas</button>
   </div>
   <div className="footerColumn"><h3>Planos BaBuLo</h3>
-    <button onClick={()=>setMenu('Premium')}>Fácil</button>
-    <button onClick={()=>setMenu('Premium')}>Fácil+</button>
-    <button onClick={()=>setMenu('Premium')}>Família</button>
-    <button onClick={()=>setMenu('Premium')}>Duro</button>
-    <button onClick={()=>setMenu('Premium')}>Boss</button>
+    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil</button>
+    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil+</button>
+    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Família</button>
+    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Duro</button>
+    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Boss</button>
   </div>
   <div className="footerBottom">© 2026 BaBuLo Play · Português · Streaming · Distribuição · Promoção · Publicidade</div>
 </footer></>}</section>
