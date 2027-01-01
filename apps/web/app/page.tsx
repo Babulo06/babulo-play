@@ -441,7 +441,7 @@ function formatTime(value:number){
   {name:'Plano Família',price:'8.000 Kz',duration:'14 dias',image:'/media/plans/plano-familia.webp'},
   {name:'Plano Duro',price:'14.999 Kz',duration:'30 dias',image:'/media/plans/plano-duro.webp'},
   {name:'Plano Boss',price:'42.999 Kz',duration:'3 meses',image:'/media/plans/plano-boss.webp'}
-].map(plan=><button type="button" className="adPlanCard" key={plan.name} onClick={()=>setMenu('Planos')} aria-label={`Ver ${plan.name}`}><img src={plan.image} alt={plan.name}/><span><b>{plan.name}</b><small>{plan.price} · {plan.duration}</small></span></button>)}</div></div><div className="sidePremium"><b>Planos BaBuLo</b><span>Escolhe a experiência ideal para ti.</span><button onClick={()=>setMenu('Planos')}>Ver todos os planos</button></div></aside>
+].map(plan=><button type="button" className="adPlanCard" key={plan.name} onClick={()=>setMenu('Planos')} aria-label={`Ver ${plan.name}`}><img src={plan.image} alt={plan.name}/><span><b>{plan.name}</b><small>{plan.price} · {plan.duration}</small></span></button>)}</div></div></aside>
   <section className="content">
 <header className="topbar">
 <div className="mobileBrand"><img src={img.logo} alt="BaBuLo Play"/></div>
