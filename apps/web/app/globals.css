@@ -256,3 +256,11 @@
 .library{margin-top:10px}
 .library p{font-size:10px;letter-spacing:.04em;margin:8px 10px}
 @media(max-width:900px){.navGroup button,.library button{font-size:12px;padding:7px 10px}.navGroup button span{width:21px}}
+
+/* Painel lateral de publicidade */
+.sidebar .library{margin-top:10px;padding-top:18px;min-height:54px}
+.sidebar .library p{font-size:12px;font-weight:700;color:#aeb8ba;letter-spacing:.04em;margin:8px 10px 12px}
+.sidebar .sidePremium{padding:19px 16px;gap:10px;min-height:158px;bottom:18px}
+.sidebar .sidePremium b{font-size:16px;line-height:1.25}
+.sidebar .sidePremium span{font-size:13px;line-height:1.4}
+.sidebar .sidePremium button{padding:11px 10px;font-size:13px}
