@@ -312,63 +312,6 @@ function makePaymentReference(){ return `BBP-${Date.now()}-${crypto.randomBytes(
 
 app.get('/api/health', async (_req,res) => { try { await pool.query('select 1'); res.json({ok:true,service:'babulo-api'}); } catch { res.status(503).json({ok:false}); } });
 
-// ===== Login Google OAuth 2.0 =====
-function googleOAuthConfig(){
-  const clientId=String(process.env.GOOGLE_CLIENT_ID||'').trim();
-  const clientSecret=String(process.env.GOOGLE_CLIENT_SECRET||'').trim();
-  const redirectUri=String(process.env.GOOGLE_REDIRECT_URI||'').trim();
-  const webOrigin=String(process.env.WEB_ORIGIN||'https://babuloplay.com').trim().replace(/\/$/,'');
-  return {clientId,clientSecret,redirectUri,webOrigin};
-}
-function readCookie(req:any,name:string){
-  const raw=String(req.headers.cookie||'');
-  for(const part of raw.split(';')){ const i=part.indexOf('='); if(i<0) continue; if(part.slice(0,i).trim()===name) return decodeURIComponent(part.slice(i+1).trim()); }
-  return '';
-}
-app.get('/api/auth/google', async (req,res)=>{
-  const cfg=googleOAuthConfig();
-  if(!cfg.clientId||!cfg.clientSecret||!cfg.redirectUri) return res.status(503).send('Login Google ainda não está configurado.');
-  const state=randomToken(24);
-  res.setHeader('Set-Cookie', `babulo_google_state=${encodeURIComponent(state)}; Max-Age=600; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax`);
-  const url=new URL('https://accounts.google.com/o/oauth2/v2/auth');
-  url.searchParams.set('client_id',cfg.clientId); url.searchParams.set('redirect_uri',cfg.redirectUri);
-  url.searchParams.set('response_type','code'); url.searchParams.set('scope','openid email profile');
-  url.searchParams.set('state',state); url.searchParams.set('prompt','select_account');
-  return res.redirect(url.toString());
-});
-app.get('/api/auth/google/callback', async (req,res)=>{
-  const cfg=googleOAuthConfig();
-  const fail=(message:string)=>res.redirect(`${cfg.webOrigin}/?oauth_error=${encodeURIComponent(message)}`);
-  try{
-    const state=String(req.query.state||''); const saved=readCookie(req,'babulo_google_state');
-    res.append('Set-Cookie', 'babulo_google_state=; Max-Age=0; Path=/api/auth/google; HttpOnly; Secure; SameSite=Lax');
-    if(!state||!saved||state!==saved) return fail('A validação de segurança do Google expirou. Tenta novamente.');
-    if(req.query.error) return fail('O acesso com Google foi cancelado.');
-    const code=String(req.query.code||''); if(!code) return fail('O Google não devolveu o código de acesso.');
-    const tokenResponse=await fetch('https://oauth2.googleapis.com/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({code,client_id:cfg.clientId,client_secret:cfg.clientSecret,redirect_uri:cfg.redirectUri,grant_type:'authorization_code'})});
-    const tokenData:any=await tokenResponse.json(); if(!tokenResponse.ok||!tokenData.access_token) return fail('Não foi possível validar o acesso Google.');
-    const profileResponse=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:`Bearer ${tokenData.access_token}`}});
-    const profile:any=await profileResponse.json();
-    const email=String(profile.email||'').trim().toLowerCase();
-    if(!profileResponse.ok||!email||profile.email_verified!==true) return fail('O Google não confirmou este endereço de email.');
-    let user=(await pool.query(`select id,email,phone,role,status,email_verified,mfa_enabled,full_name,birth_date,admin_title,admin_permissions from users where lower(email)=$1 limit 1`,[email])).rows[0];
-    if(user){
-      if(user.status!=='ACTIVE') return fail('Esta conta está desativada. Contacta o suporte da BaBuLo Play.');
-      if(user.mfa_enabled) return fail('Esta conta tem autenticação 2FA. Entra com email e palavra-passe para confirmar o código.');
-      if(!user.email_verified){ await pool.query('update users set email_verified=true,updated_at=now() where id=$1',[user.id]); user.email_verified=true; }
-    }else{
-      const name=String(profile.name||profile.given_name||email.split('@')[0]).trim().slice(0,160);
-      const randomPassword=hashPassword(randomToken(48));
-      const created=(await pool.query(`insert into users(email,password_hash,role,status,email_verified,full_name) values($1,$2,'LISTENER','ACTIVE',true,$3) returning id,email,phone,role,status,email_verified,mfa_enabled,full_name,birth_date,admin_title,admin_permissions`,[email,randomPassword,name])).rows[0];
-      user=created;
-    }
-    const sid=crypto.randomUUID();
-    await pool.query(`insert into auth_sessions(id,user_id,role,last_activity_at,user_agent_hash) values($1,$2,$3,now(),$4)`,[sid,user.id,user.role,hashToken(String(req.headers['user-agent']||''))]);
-    const token=tokenFor({id:user.id,role:user.role},sid);
-    return res.redirect(`${cfg.webOrigin}/?oauth_token=${encodeURIComponent(token)}`);
-  }catch(error){ console.error('Google OAuth callback failed:',error); return fail('Ocorreu um erro ao entrar com Google. Tenta novamente.'); }
-});
-
 app.post('/api/auth/register', async (req,res) => {
   const { email, phone, password, role = 'LISTENER', stageName, fullName, birthDate, gender, termsAccepted, marketingEmails = false, dataSharing = false } = req.body || {};
   const normalizedEmail=String(email||'').trim().toLowerCase();
