@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 type Track={id:string;title:string;artist:string;genre:string;coverUrl:string|null;audioUrl?:string};
 type Release={id:string;title:string;type:string;cover_url?:string|null;status?:string};
 const API=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000';
-const img={logo:'/media/babulo-play-logo.jpg',cover:'/media/amanha-de-manha.jpeg',face:'/media/young-black-baby-portrait.jpeg',main:'/media/young-black-baby-main.jpg',live:'/media/young-black-baby-live.jpeg'};
+const img={logo:'/media/babulo-play-logo.png',cover:'/media/amanha-de-manha.jpeg',face:'/media/young-black-baby-portrait.jpeg',main:'/media/young-black-baby-main.jpg',live:'/media/young-black-baby-live.jpeg'};
 const mediaUrl=(value:any,fallback:string)=>{
   if(!value)return fallback;
   const url=String(value);
