@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 type Track={id:string;title:string;artist:string;genre:string;coverUrl:string|null;audioUrl?:string};
 type Release={id:string;title:string;type:string;cover_url?:string|null;status?:string};
 const API=process.env.NEXT_PUBLIC_API_URL||'http://localhost:4000';
-const img={logo:'/media/babulo-play-logo.png',cover:'/media/amanha-de-manha.jpeg',face:'/media/young-black-baby-portrait.jpeg',main:'/media/young-black-baby-main.jpg',live:'/media/young-black-baby-live.jpeg'};
+const img={logo:'/media/babulo-play-logo.jpg',cover:'/media/amanha-de-manha.jpeg',face:'/media/young-black-baby-portrait.jpeg',main:'/media/young-black-baby-main.jpg',live:'/media/young-black-baby-live.jpeg'};
 const mediaUrl=(value:any,fallback:string)=>{
   if(!value)return fallback;
   const url=String(value);
@@ -164,9 +164,7 @@ const [distOpen,setDistOpen]=useState(false);
  
  const audioRef=useRef<HTMLAudioElement|null>(null);
  useEffect(()=>{
-  const params=new URLSearchParams(window.location.search); const verify=params.get('verify'); const reset=params.get('reset'); const oauthToken=params.get('oauth_token'); const oauthError=params.get('oauth_error');
-  if(oauthToken){ window.history.replaceState({},'',window.location.pathname); fetch(API+'/api/auth/me',{headers:{Authorization:`Bearer ${oauthToken}`}}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível validar a sessão Google');await finishLogin({token:oauthToken,user:d.user||d});}).catch((e:any)=>{setAuthOpen(true);setAuthMode('login');setAuthMsg(e.message||'Falha no Login Google.');}); }
-  if(oauthError){setAuthOpen(true);setAuthMode('login');setAuthMsg(oauthError);window.history.replaceState({},'',window.location.pathname);}
+  const params=new URLSearchParams(window.location.search); const verify=params.get('verify'); const reset=params.get('reset');
   if(verify){fetch(API+'/api/auth/verify-email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:verify})}).then(r=>r.json()).then(d=>{setAuthOpen(true);setAuthMode('login');setAuthMsg(d.message||d.error||'Verificação concluída.');window.history.replaceState({},'',window.location.pathname);}).catch(()=>{});}
   if(reset){setResetToken(reset);setAuthOpen(true);setAuthMode('reset');window.history.replaceState({},'',window.location.pathname);}
   let cancelled=false;
@@ -341,17 +339,13 @@ function formatTime(value:number){
     const d=await r.json();if(!r.ok)throw Error(d.error||'Não foi possível continuar');
     if(authMode==='register'){setAuthMsg(d.message||'Conta criada. Verifica o teu email.');setAuthMode('login');setRegisterStep(1);setPassword('');setAuthButtonState('idle');navigated=true;return;}
     if(d.requires2FA){setTwoFactorChallenge(d.challenge);setAuthMsg('Confirma o código de 6 dígitos da tua aplicação autenticadora.');setAuthButtonState('idle');navigated=true;return;}
-    const roleCheck=await fetch(API+'/api/auth/me',{headers:{Authorization:`Bearer ${d.token}`}});
-    const roleProfile=roleCheck.ok?await roleCheck.json():null;
-    const actualRole=String(roleProfile?.user?.role||roleProfile?.role||'').toUpperCase();
-    if((accountRole==='ARTIST'&&actualRole!=='ARTIST')||(accountRole==='LISTENER'&&actualRole==='ARTIST'))throw Error(accountRole==='ARTIST'?'Esta conta não está registada como Artista. Confirma o email da tua conta de artista.':'Esta conta pertence a um Artista. Seleciona “Artista” para entrar no painel correto.');
     await finishLogin(d);setAuthButtonState('idle');navigated=true;
    }catch(err:any){setAuthMsg(err.message||'Ocorreu um erro. Tenta novamente.');setAuthButtonState('error');window.setTimeout(()=>setAuthButtonState('idle'),2200);}
    finally{setAuthBusy(false);if(navigated)setAuthButtonState('idle');}
   }
  async function verifyLogin2FA(e:React.FormEvent){
   e.preventDefault();if(authBusy)return;setAuthBusy(true);setAuthButtonState('loading');setAuthMsg('');
-  try{const r=await fetch(API+'/api/auth/verify-2fa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challenge:twoFactorChallenge,code:twoFactorCode})});const d=await r.json();if(!r.ok)throw Error(d.error||'Código 2FA inválido');const roleCheck=await fetch(API+'/api/auth/me',{headers:{Authorization:`Bearer ${d.token}`}});const roleProfile=roleCheck.ok?await roleCheck.json():null;const actualRole=String(roleProfile?.user?.role||roleProfile?.role||'').toUpperCase();if((accountRole==='ARTIST'&&actualRole!=='ARTIST')||(accountRole==='LISTENER'&&actualRole==='ARTIST'))throw Error(accountRole==='ARTIST'?'Esta conta não está registada como Artista. Confirma o email da tua conta de artista.':'Esta conta pertence a um Artista. Seleciona “Artista” para entrar no painel correto.');await finishLogin(d);setAuthButtonState('idle');}
+  try{const r=await fetch(API+'/api/auth/verify-2fa',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({challenge:twoFactorChallenge,code:twoFactorCode})});const d=await r.json();if(!r.ok)throw Error(d.error||'Código 2FA inválido');await finishLogin(d);setAuthButtonState('idle');}
   catch(err:any){setAuthMsg(err.message||'Não foi possível validar o código.');setAuthButtonState('error');window.setTimeout(()=>setAuthButtonState('idle'),2200);}
   finally{setAuthBusy(false);}
  }
@@ -435,7 +429,7 @@ function formatTime(value:number){
   }
  }
  return <main className="app">
-  <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>SUA BIBLIOTECA</p><button onClick={()=>setMenu('Músicas Curtidas')}>♡ Músicas Curtidas</button><button onClick={()=>setMenu('Downloads')}>⇩ Downloads</button><button onClick={()=>setMenu('Histórico')}>◷ Histórico</button></div><div className="sidePremium"><img src={img.logo} alt=""/><b>BaBuLo Premium</b><span>Mais música. Menos anúncios.</span><button onClick={()=>setMenu('Premium')}>Conhecer Premium</button></div></aside>
+  <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><section className="sideAdPanel" aria-label="Espaço de publicidade"><p className="sideAdLabel">PUBLICITE AQUI</p><div className="sideAdCreative"><img src="/media/babulo-play-ad-logo.png" alt="BaBuLo Play"/><strong>O teu anúncio pode aparecer aqui</strong><span>Chega a novos ouvintes através da BaBuLo Play.</span></div></section></aside>
   <section className="content">
 <header className="topbar">
 <div className="mobileBrand"><img src={img.logo} alt="BaBuLo Play"/></div>
@@ -559,27 +553,7 @@ function formatTime(value:number){
    {dashboard&&token&&<section className="dashboard"><div><small>ÁREA AUTENTICADA</small><h2>{isArtist?'Painel do Artista':'Minha conta'}</h2><p>{isArtist?'Prepara, valida e envia os teus lançamentos para a equipa BaBuLo.':'A tua conta de ouvinte está ligada ao backend.'}</p>{isArtist&&<><button className="primary" onClick={()=>{setEditingReleaseId(null);setReleaseOpen(true);setReleaseMsg('')}}>＋ Novo lançamento</button></>}</div>{isArtist&&<><div className="releaseList"><h3>📝 Rascunhos e pendentes</h3>{draftReleases.length?<div>{draftReleases.map(r=><div className="releaseRow draftRow" key={r.id} onClick={()=>{setEditingReleaseId(r.id);setReleaseOpen(true);setReleaseMsg('')}} style={{cursor:'pointer'}}><span><b>{r.title||'Sem título'}</b><small>{r.type} · {r.status||'DRAFT'}</small><em>Clicar para continuar →</em></span><button type="button" className="outline danger smallDanger" onClick={async(e)=>{e.stopPropagation();if(!confirm(`Eliminar o lançamento “${r.title||'Sem título'}” e todas as suas faixas?`))return;try{const rr=await fetch(API+`/api/releases/${r.id}`,{method:'DELETE',headers:{Authorization:`Bearer ${token}`}});const dd=await rr.json();if(!rr.ok)throw Error(dd.error||'Não foi possível eliminar o lançamento');setReleases(v=>v.filter(x=>x.id!==r.id));setReleaseMsg('');}catch(e:any){setReleaseMsg(e.message)}}}>🗑️ Eliminar álbum</button></div>)}</div>:<p>Nenhum lançamento pendente.</p>}</div><div className="releaseList"><h3>Os meus lançamentos</h3>{releases.length?<div>{releases.map(r=><div className="releaseRow" key={r.id}><span>{r.title}</span><small>{r.type} · {r.status||'DRAFT'}</small></div>)}</div>:<p>Nenhum lançamento criado ainda.</p>}</div></>}<button className="outline" onClick={logout}>Sair</button></section>}
    {notificationsOpen&&<div className="notificationPanel"><button className="modalClose" onClick={()=>setNotificationsOpen(false)}>✕</button><h3>Notificações</h3><p>Bem-vindo à BaBuLo Play. Aqui aparecerão novidades, lançamentos e avisos da tua conta.</p></div>}
    {menu!=='Início'&&<section className="listenerPage">
-    {menu!=='Artistas'&&menu!=='Sobre Nós'&&<div className="listenerPageHead"><small>BaBuLo Play</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>}
-    {menu==='Sobre Nós'&&<div className="aboutPage">
-      <div className="aboutCopy">
-        <small>BaBuLo Play</small>
-        <h1>Sobre Nós</h1>
-        <p>A <strong>BaBuLo Play</strong> é uma plataforma de música criada para aproximar artistas e ouvintes, dando à música o espaço que merece. Queremos tornar mais fácil descobrir, ouvir, partilhar e promover música, em qualquer momento e em qualquer dispositivo.</p>
-        <p>Na BaBuLo Play encontras músicas, álbuns, EPs e artistas de diferentes estilos e culturas. Estejas a trabalhar, a viajar, a treinar, a celebrar ou simplesmente a relaxar, existe sempre uma música à tua espera.</p>
-        <p>Descobre novos talentos, acompanha os teus artistas favoritos, cria as tuas próprias playlists e partilha as músicas que fazem parte da tua vida. Deixa-te surpreender por novos sons e explora a diversidade musical.</p>
-        <p>Para os artistas, a BaBuLo Play oferece um espaço para divulgar os seus trabalhos, construir uma comunidade de ouvintes, acompanhar o desempenho das suas músicas e ter acesso às ferramentas de distribuição e gestão da sua carreira musical.</p>
-        <p>Acreditamos no talento, na criatividade e no poder da música para unir pessoas.</p>
-        <h2>BaBuLo Play — A tua música, o teu mundo.</h2>
-        <p className="aboutTagline">Descobre. Ouve. Partilha. Cresce.</p>
-      </div>
-      <aside className="aboutAside">
-        <h2>A BaBuLo Play</h2>
-        <p>Uma plataforma musical criada para ligar artistas, música e ouvintes.</p>
-        <h2>O que nos move</h2>
-        <ul><li>Valorizar artistas e criatividade.</li><li>Aproximar talentos dos seus públicos.</li><li>Facilitar a descoberta e partilha de música.</li><li>Contribuir para o crescimento da música angolana e africana.</li></ul>
-        <button className="primary" onClick={()=>setMenu('Artistas')}>Descobrir artistas</button>
-      </aside>
-    </div>}
+    {menu!=='Artistas'&&<div className="listenerPageHead"><small>BA BULO PLAY</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>}
     {menu==='Explorar'&&<><div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist} · {t.genre}</small></button>)}</div><section className="platformBanner"><img src={img.main} alt="BaBuLo Play"/><div><small>DESCOBRE</small><h2>Encontra a próxima música que vais amar.</h2><p>Pesquisa por artista, música, álbum ou género.</p></div></section></>}
     {menu==='Biblioteca'&&<div className="libraryView"><h2>Minha biblioteca</h2><p>{likedIds.length?`Tens ${likedIds.length} música(s) guardada(s).`:'Ainda não tens músicas guardadas.'}</p><div className="cards">{tracks.filter(t=>likedIds.includes(t.id)).map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div></div>}
     {menu==='Músicas Curtidas'&&<div className="libraryView"><h2>♡ Músicas Curtidas</h2><p>As músicas que guardaste ficam aqui.</p><div className="cards">{tracks.filter(t=>likedIds.includes(t.id)).map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl||img.cover} alt=""/><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div></div>}
@@ -647,31 +621,7 @@ function formatTime(value:number){
    <AdSlot token={token}/>
    <SectionTitle title="Lançamentos recentes"/><div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl || img.cover} alt="" /><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div>
    <section className="platformBanner"><img src={img.main} alt="BaBuLo Play"/><div><small>A TUA PLATAFORMA MUSICAL</small><h2>A música africana<br/>tem uma nova casa.</h2><p>Ouve, descobre, apoia artistas e promove os teus lançamentos.</p><button className="primary" onClick={()=>setMenu('Explorar')}>Explorar BaBuLo Play</button></div></section>
-   <SectionTitle title="Artista em destaque" link="Ver artista →"/><section className="artistPromo"><div className="artistPhoto"><img src={img.live} alt="Young Black Baby em atuação"/></div><div><small>ARTISTA EM DESTAQUE</small><h2>Young Black Baby</h2><p>Uma apresentação baseada nas imagens reais fornecidas para a plataforma.</p><button className="outline" onClick={()=>setMenu('Artistas')}>Ver perfil do artista</button></div><img className="release" src={img.cover} alt="Amanhã De Manhã"/></section><footer className="siteFooter">
-  <div className="footerColumn"><h3>Empresa</h3>
-    <button onClick={()=>{setMenu('Sobre Nós');window.scrollTo({top:0,behavior:'smooth'})}}>Sobre Nós</button>
-  </div>
-  <div className="footerColumn"><h3>Comunidades</h3>
-    <button onClick={()=>setAuthOpen(true)}>Para Artistas</button>
-    <button onClick={()=>{setMenu('Publicidade');window.scrollTo({top:0,behavior:'smooth'})}}>Publicidade</button>
-    <button onClick={()=>{setMenu('Investidores');window.scrollTo({top:0,behavior:'smooth'})}}>Investidores</button>
-    <button onClick={()=>{setMenu('Fornecedores');window.scrollTo({top:0,behavior:'smooth'})}}>Fornecedores</button>
-  </div>
-  <div className="footerColumn"><h3>Links úteis</h3>
-    <button onClick={()=>{setMenu('Ajuda');window.scrollTo({top:0,behavior:'smooth'})}}>Suporte</button>
-    <button onClick={()=>{setMenu('Aplicativo móvel grátis');window.scrollTo({top:0,behavior:'smooth'})}}>Aplicativo móvel grátis</button>
-    <button onClick={()=>{setMenu('Letras das músicas mais ouvidas');window.scrollTo({top:0,behavior:'smooth'})}}>Letras das músicas mais ouvidas</button>
-    <button onClick={()=>{setMenu('Importar suas músicas');window.scrollTo({top:0,behavior:'smooth'})}}>Importar suas músicas</button>
-  </div>
-  <div className="footerColumn"><h3>Planos BaBuLo</h3>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Fácil+</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Família</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Duro</button>
-    <button onClick={()=>{setMenu('Premium');window.scrollTo({top:0,behavior:'smooth'})}}>Boss</button>
-  </div>
-  <div className="footerBottom">© 2026 BaBuLo Play · Português · Streaming · Distribuição · Promoção · Publicidade</div>
-</footer></>}</section>
+   <SectionTitle title="Artista em destaque" link="Ver artista →"/><section className="artistPromo"><div className="artistPhoto"><img src={img.live} alt="Young Black Baby em atuação"/></div><div><small>ARTISTA EM DESTAQUE</small><h2>Young Black Baby</h2><p>Uma apresentação baseada nas imagens reais fornecidas para a plataforma.</p><button className="outline" onClick={()=>setMenu('Artistas')}>Ver perfil do artista</button></div><img className="release" src={img.cover} alt="Amanhã De Manhã"/></section><footer className="siteFooter"><div><h3>BaBuLo Play</h3><button onClick={()=>setMenu('Início')}>Início</button><button onClick={()=>setMenu('Explorar')}>Sobre a plataforma</button><button onClick={()=>setAuthOpen(true)}>Entrar / Criar conta</button></div><div><h3>Para Ouvintes</h3><button onClick={()=>setMenu('Início')}>Música</button><button onClick={()=>setMenu('Artistas')}>Artistas</button><button onClick={()=>setMenu('Álbuns')}>Álbuns</button><button onClick={()=>setMenu('Playlists')}>Playlists</button></div><div><h3>Para Artistas</h3><button onClick={()=>{setAuthMode('register');setAccountRole('ARTIST');setAuthOpen(true)}}>Criar conta de artista</button><button onClick={()=>setAuthOpen(true)}>Área do artista</button><button onClick={()=>setMenu('Premium')}>Planos</button></div><div><h3>Links úteis</h3><button onClick={()=>setMenu('Ajuda')}>Central de ajuda</button><button onClick={()=>setMenu('Privacidade')}>Privacidade</button><button onClick={()=>setMenu('Termos')}>Termos e condições</button><button onClick={()=>setNotificationsOpen(true)}>Contactos</button></div><div className="footerBottom">© 2026 BaBuLo Play · Angola · Português · Streaming · Distribuição · Promoção · Publicidade</div></footer></>}</section>
   {current&&<div className="player">
   <img src={current.coverUrl||img.cover} alt=""/>
   <div className="now">
@@ -765,7 +715,6 @@ function formatTime(value:number){
   {authOpen&&<div className="modalBackdrop" onMouseDown={()=>setAuthOpen(false)}><div className="authModal authModalScrollable" onMouseDown={e=>e.stopPropagation()}><button className="modalClose" onClick={()=>setAuthOpen(false)}>✕</button><img src={img.logo} alt="BaBuLo Play"/><h2>{twoFactorChallenge?'Verificação em 2 etapas':authMode==='login'?'Entrar na BaBuLo Play':authMode==='register'?'Criar conta':authMode==='forgot'?'Recuperar palavra-passe':'Nova palavra-passe'}</h2>
   {twoFactorChallenge?<form onSubmit={verifyLogin2FA}><p className="authHint">Abre o teu Google Authenticator, Microsoft Authenticator ou app compatível e introduz o código de 6 dígitos.</p><input inputMode="numeric" maxLength={6} value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value.replace(/\D/g,''))} placeholder="Código de 6 dígitos" required/><button className="primary full authSubmitButton" disabled={authBusy}>{authButtonState==='loading'?<><span className="buttonDots" aria-label="A processar"><i/><i/><i/></span> A processar</>:authButtonState==='success'?'✓ Feito':authButtonState==='error'?'✕ Erro':'Confirmar 2FA'}</button></form>:
   <form onSubmit={submitAuth}>
-   {authMode==='login'&&<><div className="roleSwitch" aria-label="Tipo de acesso"><button type="button" className={accountRole==='LISTENER'?'selected':''} onClick={()=>{setAccountRole('LISTENER');setAuthMsg('')}}>Ouvinte</button><button type="button" className={accountRole==='ARTIST'?'selected':''} onClick={()=>{setAccountRole('ARTIST');setAuthMsg('')}}>Artista</button></div><p className="authHint" style={{margin:'8px 0 12px'}}>Seleciona o tipo de conta antes de entrar com o teu email e palavra-passe.</p></>}
    {authMode==='register'&&<><div className="roleSwitch"><button type="button" className={accountRole==='LISTENER'?'selected':''} onClick={()=>{setAccountRole('LISTENER');setStageName('')}}>Ouvinte</button><button type="button" className={accountRole==='ARTIST'?'selected':''} onClick={()=>setAccountRole('ARTIST')}>Artista</button></div>
    <div className="authHint" style={{margin:'10px 0 14px'}}>Etapa {registerStep} de 3 · {registerStep===1?'Criar palavra-passe':registerStep===2?'Fala-nos de ti':'Termos e condições'}</div><div style={{height:4,background:'rgba(255,255,255,.12)',borderRadius:8,overflow:'hidden',marginBottom:16}}><div style={{height:'100%',width:`${registerStep*33.333}%`,background:'#1ed760',transition:'width .2s'}}/></div>
    {registerStep===1&&<><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email" required/><div className="passwordField"><input type={showPassword?'text':'password'} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Palavra-passe" required minLength={10} pattern="(?=.*[A-Za-zÀ-ÿ])(?=.*[0-9#?!&@]).{10,}" title="Pelo menos 10 caracteres, uma letra e um número ou carácter especial"/><button type="button" className="passwordEye" aria-label={showPassword?'Ocultar palavra-passe':'Mostrar palavra-passe'} onClick={()=>setShowPassword(v=>!v)}>{showPassword?'🙈':'👁️'}</button></div><p className="authHint">Usa pelo menos 10 caracteres, incluindo uma letra e um número ou carácter especial.</p></>}
@@ -780,7 +729,7 @@ function formatTime(value:number){
    {authMsg&&<div className="formError">{authMsg}</div>}</form>}
   {!twoFactorChallenge&&(authMode==='login'||authMode==='register')&&<div className="socialAuthBlock">
    <div className="socialAuthDivider"><span>ou</span></div>
-   <button type="button" className="socialAuthButton" onClick={()=>{window.location.href=API+'/api/auth/google';}}><svg className="socialProviderIcon socialGoogleIcon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.9 6-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4.1 2-6.8 2-5.2 0-9.6-3.5-11.2-8.2H5.9v5.2A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 27.8a12 12 0 0 1 0-7.6V15H5.9a20 20 0 0 0 0 18Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9A19.7 19.7 0 0 0 24 4 20 20 0 0 0 5.9 15l6.9 5.2C14.4 15.5 18.8 12 24 12Z"/></svg><b>Continuar com Google</b></button>
+   <button type="button" className="socialAuthButton" onClick={()=>setAuthMsg('O acesso com Google será ativado depois de configurar as credenciais OAuth da BaBuLo Play.')}><svg className="socialProviderIcon socialGoogleIcon" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.4-.1-2.8-.4-4.1H24v7.8h11a9.4 9.4 0 0 1-4.1 6.2v5.1h6.7c3.9-3.6 6-8.9 6-15Z"/><path fill="#34A853" d="M24 44c5.5 0 10.1-1.8 13.5-4.9l-6.7-5.1c-1.8 1.2-4.1 2-6.8 2-5.2 0-9.6-3.5-11.2-8.2H5.9v5.2A20 20 0 0 0 24 44Z"/><path fill="#FBBC05" d="M12.8 27.8a12 12 0 0 1 0-7.6V15H5.9a20 20 0 0 0 0 18Z"/><path fill="#EA4335" d="M24 12c3 0 5.7 1 7.8 3.1l5.9-5.9A19.7 19.7 0 0 0 24 4 20 20 0 0 0 5.9 15l6.9 5.2C14.4 15.5 18.8 12 24 12Z"/></svg><b>Continuar com Google</b></button>
    <button type="button" className="socialAuthButton" onClick={()=>setAuthMsg('O acesso com Facebook será ativado depois de configurar as credenciais OAuth da BaBuLo Play.')}><svg className="socialProviderIcon socialFacebookIcon" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#1877F2"/><path fill="#fff" d="M22.3 33V21.8h3.8l.6-4.4h-4.4v-2.8c0-1.3.4-2.2 2.2-2.2h2.4V8.5c-.4-.1-1.9-.2-3.6-.2-3.6 0-6.1 2.2-6.1 6.3v2.8h-4.1v4.4h4.1V33h5.1Z"/></svg><b>Continuar com Facebook</b></button>
    <button type="button" className="socialAuthButton" onClick={()=>setAuthMsg('O acesso com Apple será ativado depois de configurar as credenciais OAuth da BaBuLo Play.')}><svg className="socialProviderIcon socialAppleIcon" viewBox="0 0 24 28" aria-hidden="true"><path fill="currentColor" d="M19.8 14.8c0-3 2.4-4.4 2.5-4.5a5.4 5.4 0 0 0-4.3-2.3c-1.8-.2-3.5 1.1-4.4 1.1-.9 0-2.3-1.1-3.8-1.1a5.7 5.7 0 0 0-4.8 2.9c-2.1 3.6-.5 8.9 1.5 11.8 1 1.4 2.1 3 3.6 2.9 1.4-.1 2-1 3.8-1s2.3 1 3.8 1c1.6 0 2.5-1.4 3.5-2.8a12.5 12.5 0 0 0 1.6-3.3 5.1 5.1 0 0 1-3-4.7ZM16.9 6.1A5.2 5.2 0 0 0 18.1 2a5.3 5.3 0 0 0-3.5 1.8 5 5 0 0 0-1.3 3.9 4.5 4.5 0 0 0 3.6-1.6Z"/></svg><b>Continuar com Apple</b></button>
   </div>}
