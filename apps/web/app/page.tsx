@@ -562,7 +562,7 @@ function formatTime(value:number){
     {menu!=='Artistas'&&<div className="listenerPageHead"><small>BA BULO PLAY</small><h1>{menu}</h1><p>Explora a música, os artistas e a tua biblioteca na BaBuLo Play.</p></div>}
     {menu==='Sobre Nós'&&<div className="aboutPage">
       <div className="aboutCopy">
-        <small>BA BULO PLAY · ANGOLA</small>
+        <small>BA BULO PLAY</small>
         <h1>Sobre Nós</h1>
         <p>A <strong>BaBuLo Play</strong> é uma plataforma de música criada para aproximar artistas e ouvintes, dando à música o espaço que merece. Queremos tornar mais fácil descobrir, ouvir, partilhar e promover música, em qualquer momento e em qualquer dispositivo.</p>
         <p>Na BaBuLo Play encontras músicas, álbuns, EPs e artistas de diferentes estilos e culturas. Estejas a trabalhar, a viajar, a treinar, a celebrar ou simplesmente a relaxar, existe sempre uma música à tua espera.</p>
@@ -647,7 +647,31 @@ function formatTime(value:number){
    <AdSlot token={token}/>
    <SectionTitle title="Lançamentos recentes"/><div className="cards">{filtered.map(t=><button className="card" key={t.id} onClick={()=>play(t)}><div className="cardImg"><img src={t.coverUrl || img.cover} alt="" /><span>▶</span></div><strong>{t.title}</strong><small>{t.artist}</small></button>)}</div>
    <section className="platformBanner"><img src={img.main} alt="BaBuLo Play"/><div><small>A TUA PLATAFORMA MUSICAL</small><h2>A música africana<br/>tem uma nova casa.</h2><p>Ouve, descobre, apoia artistas e promove os teus lançamentos.</p><button className="primary" onClick={()=>setMenu('Explorar')}>Explorar BaBuLo Play</button></div></section>
-   <SectionTitle title="Artista em destaque" link="Ver artista →"/><section className="artistPromo"><div className="artistPhoto"><img src={img.live} alt="Young Black Baby em atuação"/></div><div><small>ARTISTA EM DESTAQUE</small><h2>Young Black Baby</h2><p>Uma apresentação baseada nas imagens reais fornecidas para a plataforma.</p><button className="outline" onClick={()=>setMenu('Artistas')}>Ver perfil do artista</button></div><img className="release" src={img.cover} alt="Amanhã De Manhã"/></section><footer className="siteFooter"><div><h3>BaBuLo Play</h3><button onClick={()=>setMenu('Início')}>Início</button><button onClick={()=>setMenu('Sobre Nós')}>Sobre Nós</button><button onClick={()=>setAuthOpen(true)}>Entrar / Criar conta</button></div><div><h3>Para Ouvintes</h3><button onClick={()=>setMenu('Início')}>Música</button><button onClick={()=>setMenu('Artistas')}>Artistas</button><button onClick={()=>setMenu('Álbuns')}>Álbuns</button><button onClick={()=>setMenu('Playlists')}>Playlists</button></div><div><h3>Para Artistas</h3><button onClick={()=>{setAuthMode('register');setAccountRole('ARTIST');setAuthOpen(true)}}>Criar conta de artista</button><button onClick={()=>setAuthOpen(true)}>Área do artista</button><button onClick={()=>setMenu('Premium')}>Planos</button></div><div><h3>Links úteis</h3><button onClick={()=>setMenu('Ajuda')}>Central de ajuda</button><button onClick={()=>setMenu('Privacidade')}>Privacidade</button><button onClick={()=>setMenu('Termos')}>Termos e condições</button><button onClick={()=>setNotificationsOpen(true)}>Contactos</button></div><div className="footerBottom">© 2026 BaBuLo Play · Angola · Português · Streaming · Distribuição · Promoção · Publicidade</div></footer></>}</section>
+   <SectionTitle title="Artista em destaque" link="Ver artista →"/><section className="artistPromo"><div className="artistPhoto"><img src={img.live} alt="Young Black Baby em atuação"/></div><div><small>ARTISTA EM DESTAQUE</small><h2>Young Black Baby</h2><p>Uma apresentação baseada nas imagens reais fornecidas para a plataforma.</p><button className="outline" onClick={()=>setMenu('Artistas')}>Ver perfil do artista</button></div><img className="release" src={img.cover} alt="Amanhã De Manhã"/></section><footer className="siteFooter">
+  <div className="footerColumn"><h3>Empresa</h3>
+    <button onClick={()=>setMenu('Sobre Nós')}>Sobre Nós</button>
+  </div>
+  <div className="footerColumn"><h3>Comunidades</h3>
+    <button onClick={()=>setAuthOpen(true)}>Para Artistas</button>
+    <button onClick={()=>setMenu('Publicidade')}>Publicidade</button>
+    <button onClick={()=>setMenu('Investidores')}>Investidores</button>
+    <button onClick={()=>setMenu('Fornecedores')}>Fornecedores</button>
+  </div>
+  <div className="footerColumn"><h3>Links úteis</h3>
+    <button onClick={()=>setMenu('Ajuda')}>Suporte</button>
+    <button onClick={()=>setMenu('Aplicativo móvel grátis')}>Aplicativo móvel grátis</button>
+    <button onClick={()=>setMenu('Letras das músicas mais ouvidas')}>Letras das músicas mais ouvidas</button>
+    <button onClick={()=>setMenu('Importar suas músicas')}>Importar suas músicas</button>
+  </div>
+  <div className="footerColumn"><h3>Planos BaBuLo</h3>
+    <button onClick={()=>setMenu('Premium')}>Fácil</button>
+    <button onClick={()=>setMenu('Premium')}>Fácil+</button>
+    <button onClick={()=>setMenu('Premium')}>Família</button>
+    <button onClick={()=>setMenu('Premium')}>Duro</button>
+    <button onClick={()=>setMenu('Premium')}>Boss</button>
+  </div>
+  <div className="footerBottom">© 2026 BaBuLo Play · Português · Streaming · Distribuição · Promoção · Publicidade</div>
+</footer></>}</section>
   {current&&<div className="player">
   <img src={current.coverUrl||img.cover} alt=""/>
   <div className="now">
