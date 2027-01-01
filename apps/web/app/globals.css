@@ -246,3 +246,13 @@
 .siteFooter .footerBottom{grid-column:1/-1}
 @media(max-width:850px){.siteFooter{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:28px}}
 @media(max-width:460px){.siteFooter{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:16px}}
+
+/* Ajuste de identidade e escala da navegação lateral */
+.aboutCopy>small,.listenerPageHead>small{letter-spacing:.06em}
+.navGroup button,.library button{font-size:13px;padding:8px 11px;margin:1px 0;line-height:1.35}
+.navGroup button span{width:23px;font-size:13px}
+.sidebar .logoWrap{margin-bottom:10px}
+.sidebar .logoWrap img{max-width:100%;height:auto;max-height:82px;object-fit:contain}
+.library{margin-top:10px}
+.library p{font-size:10px;letter-spacing:.04em;margin:8px 10px}
+@media(max-width:900px){.navGroup button,.library button{font-size:12px;padding:7px 10px}.navGroup button span{width:21px}}
