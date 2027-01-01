@@ -23,10 +23,19 @@ const [searchError,setSearchError]=useState('');
  const [artistMenuOpen,setArtistMenuOpen]=useState(false),[reportArtistOpen,setReportArtistOpen]=useState(false),[reportReason,setReportReason]=useState('');
  const [discographyFilter,setDiscographyFilter]=useState('POPULAR');
  const [popularExpanded,setPopularExpanded]=useState(false);
+ const [adIndex,setAdIndex]=useState(0);
  const [publicPlaylist,setPublicPlaylist]=useState<any|null>(null);
  const [playlistQueue,setPlaylistQueue]=useState<Track[]>([]);
  const [blockedArtistIds,setBlockedArtistIds]=useState<string[]>([]);
  const [token,setToken]=useState<string|null>(null);
+ const sidebarAds=[
+  {kind:'plan',name:'Plano Fácil',price:'1.000 Kz',duration:'1 dia',image:'/media/plans/plano-facil.webp'},
+  {kind:'plan',name:'Plano Fácil +',price:'5.000 Kz',duration:'7 dias',image:'/media/plans/plano-facil-mais.webp'},
+  {kind:'plan',name:'Plano Família',price:'8.000 Kz',duration:'14 dias',image:'/media/plans/plano-familia.webp'},
+  {kind:'plan',name:'Plano Duro',price:'14.999 Kz',duration:'30 dias',image:'/media/plans/plano-duro.webp'},
+  {kind:'plan',name:'Plano Boss',price:'42.999 Kz',duration:'3 meses',image:'/media/plans/plano-boss.webp'}
+ ];
+ useEffect(()=>{const timer=window.setInterval(()=>setAdIndex(i=>(i+1)%sidebarAds.length),5000);return()=>window.clearInterval(timer)},[]);
  useEffect(()=>{
   if(!token){setBlockedArtistIds([]);return;}
   let cancelled=false;
@@ -435,13 +444,7 @@ function formatTime(value:number){
   }
  }
  return <main className="app">
-  <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>Publicite Aqui</p><div className="adPlanList">{[
-  {name:'Plano Fácil',price:'1.000 Kz',duration:'1 dia',image:'/media/plans/plano-facil.webp'},
-  {name:'Plano Fácil +',price:'5.000 Kz',duration:'7 dias',image:'/media/plans/plano-facil-mais.webp'},
-  {name:'Plano Família',price:'8.000 Kz',duration:'14 dias',image:'/media/plans/plano-familia.webp'},
-  {name:'Plano Duro',price:'14.999 Kz',duration:'30 dias',image:'/media/plans/plano-duro.webp'},
-  {name:'Plano Boss',price:'42.999 Kz',duration:'3 meses',image:'/media/plans/plano-boss.webp'}
-].map(plan=><button type="button" className="adPlanCard" key={plan.name} onClick={()=>setMenu('Planos')} aria-label={`Ver ${plan.name}`}><img src={plan.image} alt={plan.name}/><span><b>{plan.name}</b><small>{plan.price} · {plan.duration}</small></span></button>)}</div></div></aside>
+  <aside className="sidebar"><div className="logoWrap"><img src={img.logo} alt="BaBuLo Play"/></div><div className="navGroup">{nav.map((n,i)=><button key={n} className={menu===n?'active':''} onClick={()=>{setMenu(n);window.scrollTo({top:0,behavior:'smooth'})}}><span>{['⌂','◉','▣','♫','♙','◉','♬','★'][i]}</span>{n}</button>)}</div><div className="library"><p>Publicite Aqui</p><div className="adCarousel" aria-label="Painel de publicidade"><button type="button" className="adSlide" key={sidebarAds[adIndex].name} onClick={()=>setMenu('Planos')} aria-label={`Ver ${sidebarAds[adIndex].name}`}><img src={sidebarAds[adIndex].image} alt={sidebarAds[adIndex].name}/><span className="adSlideInfo"><b>{sidebarAds[adIndex].name}</b><small>{sidebarAds[adIndex].price}</small><small>{sidebarAds[adIndex].duration}</small></span></button><div className="adDots" aria-label="Publicidade atual">{sidebarAds.map((ad,i)=><button type="button" key={ad.name} className={i===adIndex?'active':''} onClick={()=>setAdIndex(i)} aria-label={`Mostrar ${ad.name}`}/>)}</div></div></div></aside>
   <section className="content">
 <header className="topbar">
 <div className="mobileBrand"><img src={img.logo} alt="BaBuLo Play"/></div>
