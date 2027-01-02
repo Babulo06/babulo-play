@@ -12,7 +12,14 @@ import { S3Client, PutObjectCommand, DeleteObjectCommand, GetObjectCommand, Head
 const app = express();
 const port = Number(process.env.PORT || 4000);
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const JWT_SECRET = process.env.JWT_SECRET || 'change-this-secret-in-production';
+const JWT_SECRET = String(process.env.JWT_SECRET || '').trim();
+const IS_PRODUCTION = String(process.env.NODE_ENV || '').toLowerCase() === 'production';
+if (IS_PRODUCTION && JWT_SECRET.length < 64) {
+  throw new Error('JWT_SECRET em produção deve ter pelo menos 64 caracteres aleatórios. Configure-o nas variáveis do Render.');
+}
+if (!JWT_SECRET) {
+  throw new Error('JWT_SECRET não configurado. Defina uma chave secreta nas variáveis de ambiente da API.');
+}
 const uploadDir = process.env.UPLOAD_DIR || path.resolve(process.cwd(), 'storage');
 fs.mkdirSync(uploadDir, { recursive: true });
 const upload = multer({ dest: uploadDir, limits: { fileSize: 200 * 1024 * 1024 } });
@@ -156,8 +163,48 @@ async function bootstrapFirstOwner() {
   }
 }
 
-app.use(cors({ origin: process.env.WEB_ORIGIN || 'http://localhost:3000' }));
-app.use(express.json({ limit: '2mb' }));
+const allowedOrigins = new Set(String(process.env.WEB_ORIGIN || 'http://localhost:3000')
+  .split(',').map((value) => value.trim().replace(/\/$/, '')).filter(Boolean));
+app.use(cors({
+  origin(origin, callback) {
+    if (!origin || allowedOrigins.has(origin.replace(/\/$/, ''))) return callback(null, true);
+    return callback(new Error('Origem não autorizada pela política CORS.'));
+  },
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+  maxAge: 600
+}));
+// Cabeçalhos de segurança básicos; HTTPS é terminado pelo Render.
+app.disable('x-powered-by');
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+// Limites simples por IP para reduzir abuso e tentativas automatizadas.
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+function rateLimit(maxRequests: number, windowMs: number, label: string) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const now = Date.now();
+    const key = `${label}:${req.ip || req.socket.remoteAddress || 'unknown'}`;
+    let bucket = rateBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) { bucket = { count: 0, resetAt: now + windowMs }; rateBuckets.set(key, bucket); }
+    bucket.count += 1;
+    if (bucket.count > maxRequests) {
+      res.setHeader('Retry-After', String(Math.max(1, Math.ceil((bucket.resetAt - now) / 1000))));
+      return res.status(429).json({ error: 'Demasiados pedidos. Tente novamente mais tarde.' });
+    }
+    if (rateBuckets.size > 10000) { for (const [k, v] of rateBuckets) if (v.resetAt <= now) rateBuckets.delete(k); }
+    next();
+  };
+}
+app.use(rateLimit(300, 60 * 1000, 'global'));
+app.use('/api/auth', rateLimit(12, 60 * 1000, 'auth'));
+app.use(express.json({ limit: '1mb' }));
 app.use(express.text({ type: ['application/xml','text/xml'], limit: '2mb' }));
 app.use('/media', express.static(uploadDir));
 app.get('/media/:key', async (req,res)=>{
@@ -1494,7 +1541,7 @@ app.post('/api/owner/account-action-requests/:id/decision', auth, ownerOnly, asy
   }catch(e){await client.query('rollback');console.error(e);res.status(500).json({error:'Não foi possível guardar a decisão.'});}finally{client.release();}
 });
 
-app.delete('/api/owner/admins/:id', auth, async (req:AuthedRequest,res:Response) => {
+app.delete('/api/owner/admins/:id', auth, ownerOnly, async (req:AuthedRequest,res:Response) => {
   if(req.user?.role!=='OWNER') return res.status(403).json({error:'Apenas o OWNER pode apagar contas ADMIN.'});
   const target=(await pool.query(`select id,email,role,status,admin_title from users where id=$1`,[req.params.id])).rows[0];
   if(!target) return res.status(404).json({error:'ADMIN não encontrado'});
@@ -1505,7 +1552,7 @@ app.delete('/api/owner/admins/:id', auth, async (req:AuthedRequest,res:Response)
   res.json({ok:true,message:'Conta ADMIN apagada com sucesso.'});
 });
 
-app.patch('/api/owner/admins/:id', auth, async (req:AuthedRequest,res:Response) => {
+app.patch('/api/owner/admins/:id', auth, ownerOnly, async (req:AuthedRequest,res:Response) => {
   if(req.user?.role!=='OWNER') return res.status(403).json({error:'Apenas o OWNER pode alterar permissões de ADMIN.'});
   const target=(await pool.query(`select id,role,admin_title,admin_permissions from users where id=$1`,[req.params.id])).rows[0];
   if(!target) return res.status(404).json({error:'ADMIN não encontrado'});
@@ -1539,7 +1586,7 @@ app.patch('/api/admin/me/profile', auth, async (req:AuthedRequest,res:Response) 
   }catch(e:any){res.status(e.code==='23505'?409:500).json({error:e.code==='23505'?'Este telefone já está registado.':'Não foi possível atualizar o perfil.'});}
 });
 
-app.post('/api/owner/admins', auth, async (req:AuthedRequest,res:Response) => {
+app.post('/api/owner/admins', auth, ownerOnly, async (req:AuthedRequest,res:Response) => {
   if(req.user?.role!=='OWNER') return res.status(403).json({error:'Apenas o OWNER pode criar contas ADMIN.'});
   const email=String(req.body?.email||'').trim().toLowerCase();
   const password=String(req.body?.password||'');
